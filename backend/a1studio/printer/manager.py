@@ -11,7 +11,7 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Callable
 
-from . import commands
+from . import commands, protocol
 from .state import PrinterState
 
 log = logging.getLogger(__name__)
@@ -60,6 +60,10 @@ class PrinterManager:
                 listener(kind, data)
             except Exception:  # a faulty listener must not stop telemetry
                 log.exception("Listener failed")
+
+    @property
+    def is_simulated(self) -> bool:
+        return bool(getattr(self.link, "simulated", self.simulated))
 
     def attach(self, link, storage, camera, *, simulated: bool) -> None:
         self.detach()
@@ -132,9 +136,20 @@ class PrinterManager:
         if self.connected and time.monotonic() - self._last_pushall > PUSHALL_INTERVAL:
             self.request_full_report()
 
+    def capabilities(self) -> dict:
+        """A direct link can do everything; a gateway reports what it can."""
+        provider = getattr(self.link, "capabilities", None)
+        return provider() if provider else protocol.all_available()
+
+    def unavailable(self, name: str) -> str | None:
+        state = self.capabilities().get(name) or {}
+        if state.get("available"):
+            return None
+        return state.get("reason") or f"This connection cannot do: {protocol.CAPABILITIES[name]}"
+
     def publish(self, payload: dict) -> bool:
         link = self.link
-        if link is None:
+        if link is None or protocol.refusal(payload, self.capabilities()):
             return False
         body = next(iter(payload.values()))
         body["sequence_id"] = str(next(self._sequence))
@@ -149,6 +164,9 @@ class PrinterManager:
         """
         if not self.connected or self.link is None:
             return CommandResult("not_sent", "Printer is not connected")
+        refused = protocol.refusal(payload, self.capabilities())
+        if refused:
+            return CommandResult("not_sent", refused)
         body = next(iter(payload.values()))
         body["sequence_id"] = sequence = str(next(self._sequence))
         event, response = threading.Event(), {}
@@ -176,7 +194,9 @@ class PrinterManager:
         return {
             "configured": self.configured,
             "connected": self.connected,
-            "simulated": self.simulated,
+            "simulated": bool(getattr(self.link, "simulated", self.simulated)),
+            "via": getattr(self.link, "via", {"type": "direct", "name": "Direct LAN"}),
+            "capabilities": self.capabilities(),
             "error": self.last_error,
             "connected_since": self.connected_since,
             "telemetry": snapshot,

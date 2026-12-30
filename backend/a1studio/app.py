@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 
-from .api import auth, inventory, library, printer
+from .api import auth, gateway, inventory, library, printer
 from .api.deps import COOKIE
 from .errors import NeedsConfirmation, Refused
 from .printer.ftps import StorageError
@@ -122,6 +122,8 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
             limit = (services.settings.max_upload_mb + 1) * 1024 * 1024
             if request.method == "POST" and length is None:
                 return error(411, "invalid", "Content-Length is required")
+        if path.startswith("/api/gateway/v1/files/"):
+            limit = (services.settings.max_upload_mb + 1) * 1024 * 1024
         if length and (not length.isdigit() or int(length) > limit):
             return error(413, "invalid", "Request body is too large")
         response = await call_next(request)
@@ -164,6 +166,8 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
 
     for module in (auth, printer, library, inventory):
         app.include_router(module.router)
+    app.include_router(gateway.device)
+    app.include_router(gateway.admin)
 
     @app.websocket("/api/ws")
     async def websocket(socket: WebSocket):

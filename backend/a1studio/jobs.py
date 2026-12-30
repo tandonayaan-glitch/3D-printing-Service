@@ -169,6 +169,10 @@ class JobService:
                 errors.append("Developer Mode is off, so the printer will reject commands")
             if telemetry["sdcard"] is False:
                 errors.append("No microSD card in the printer")
+        for capability in ("file_upload", "print_start"):
+            if status["connected"] and (reason := self.manager.unavailable(capability)):
+                errors.append(reason)
+                break
         if self.monitor.open_print():
             errors.append("Another print is already being started or tracked")
         nozzle, source = installed_nozzle(self.db, telemetry)
@@ -239,7 +243,7 @@ class JobService:
             self.db.set_setting("stop_requested", False)
             print_id = self.db.insert(
                 "prints", file_id=file_id, plate=plate_index, queue_id=queue_id, name=job_name,
-                state="starting", source="studio", simulated=int(self.manager.simulated),
+                state="starting", source="studio", simulated=int(self.manager.is_simulated),
                 started_at=time.time(), filament_g=plate["weight_g"],
                 nozzle_id=nozzle["id"] if nozzle else None,
             )

@@ -9,8 +9,6 @@ from __future__ import annotations
 import ssl
 from pathlib import Path
 
-from cryptography import x509
-from cryptography.x509.oid import NameOID
 
 CA_FILE = Path(__file__).parent / "certs" / "bambu_ca.pem"
 
@@ -33,9 +31,9 @@ def check_serial(sock: ssl.SSLSocket, serial: str) -> None:
     """Raise if the verified certificate belongs to a different printer."""
     if sock.context.verify_mode == ssl.CERT_NONE:
         return
-    der = sock.getpeercert(binary_form=True)
-    if not der:
+    certificate = sock.getpeercert()
+    if not certificate:
         raise ssl.SSLError("Printer sent no certificate")
-    names = x509.load_der_x509_certificate(der).subject.get_attributes_for_oid(NameOID.COMMON_NAME)
-    if not names or str(names[0].value).upper() != serial.upper():
+    names = [value for rdn in certificate.get("subject", ()) for key, value in rdn if key == "commonName"]
+    if not names or names[0].upper() != serial.upper():
         raise ssl.SSLError("Certificate serial does not match the configured serial number")

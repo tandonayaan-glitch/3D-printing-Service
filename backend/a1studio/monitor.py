@@ -86,7 +86,7 @@ class Monitor:
                 self.db.set_setting("stop_requested", False)
                 self.db.insert(
                     "prints", name=telemetry["job_name"] or "External print", state="printing",
-                    source="external", simulated=int(self.manager.simulated),
+                    source="external", simulated=int(self.manager.is_simulated),
                     started_at=time.time(), nozzle_id=self._active_nozzle(),
                 )
             elif record["state"] == "starting":
@@ -174,7 +174,7 @@ class Monitor:
             self.db.insert(
                 "temps", ts=now, nozzle=telemetry["nozzle_temp"], nozzle_target=telemetry["nozzle_target"],
                 bed=telemetry["bed_temp"], bed_target=telemetry["bed_target"], fan=telemetry["part_fan"],
-                simulated=int(self.manager.simulated),
+                simulated=int(self.manager.is_simulated),
             )
 
     def prune(self) -> None:

@@ -11,6 +11,8 @@ from .config import Settings
 from .control import ControlService
 from .db import Database
 from .errors import Refused
+from .gatewayhub.registry import GatewayRegistry
+from .gatewayhub.sessions import GatewayCamera, GatewayLink, GatewayStorage, SessionHub
 from .jobs import JobService
 from .library import Library
 from .monitor import Monitor, seed_maintenance
@@ -55,6 +57,8 @@ class Services:
         self.monitor = Monitor(self.db, self.manager)
         self.jobs = JobService(self.db, self.library, self.manager, self.control, self.monitor)
         self.manager.subscribe(self.monitor.handle)
+        self.gateways = GatewayRegistry(self.db)
+        self.sessions = SessionHub()
         self._stop = threading.Event()
         seed_maintenance(self.db)
         # A restart invalidates any earlier "plate is clear" and never resumes on its own.
@@ -90,11 +94,15 @@ class Services:
 
     def save_printer(self, host: str, serial: str, access_code: str | None, verify_tls: bool = True) -> None:
         config = self._validated(host, serial, access_code, verify_tls)
+        self._require_switchable()
+        self.db.set_setting("connection", None)
         config["access_code"] = self.secrets.encrypt(config["access_code"])
         self.db.set_setting("printer", config)
         self.connect()
 
     def use_simulator(self) -> None:
+        self._require_switchable()
+        self.db.set_setting("connection", None)
         self.db.set_setting("printer", {"simulator": True})
         self.connect()
 
@@ -104,10 +112,45 @@ class Services:
         self.manager.detach()
 
     def _require_no_print(self, what: str) -> None:
-        if not self.manager.simulated and self.monitor.open_print() and self.manager.connected:
+        if not self.manager.is_simulated and self.monitor.open_print() and self.manager.connected:
             raise Refused(f"Cannot {what} while a print is being tracked")
 
+    # -- connection method ---------------------------------------------------
+    def selected_gateway(self) -> str | None:
+        return (self.db.get_setting("connection") or {}).get("gateway")
+
+    def _require_switchable(self) -> None:
+        record = self.monitor.open_print()
+        if self.control.pending_reason() or (record and record["state"] == "starting"):
+            raise Refused("A print is being started; switch connection once it is running")
+
+    def select_gateway(self, gateway_id: str) -> None:
+        self.gateways.get(gateway_id)
+        self._require_switchable()
+        self.db.set_setting("connection", {"gateway": gateway_id})
+        self.connect()
+
+    def select_direct(self) -> None:
+        self._require_switchable()
+        self.db.set_setting("connection", None)
+        if self.db.get_setting("printer"):
+            self.connect()
+        else:
+            self.manager.detach()
+
+    def remove_gateway(self, gateway_id: str) -> None:
+        if self.selected_gateway() == gateway_id:
+            self.select_direct()
+        self.gateways.remove(gateway_id)
+
     def connect(self) -> None:
+        gateway_id = self.selected_gateway()
+        if gateway_id:
+            self.control.set_plate_clear(False)
+            link = GatewayLink(self.sessions, gateway_id, self.gateways.get(gateway_id)["name"])
+            self.manager.attach(link, GatewayStorage(self.sessions, link, self.settings.data_dir),
+                                GatewayCamera(link), simulated=False)
+            return
         config = self.db.get_setting("printer")
         if not config:
             return

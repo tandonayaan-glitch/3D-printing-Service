@@ -229,7 +229,7 @@ def temperatures(request: Request, minutes: int = 30):
     since = time.time() - max(1, min(minutes, 1440)) * 60
     s = services(request)
     rows = s.db.all("SELECT * FROM temps WHERE ts > ? AND simulated=? ORDER BY ts",
-                    (since, int(s.manager.simulated)))
+                    (since, int(s.manager.is_simulated)))
     step = max(1, len(rows) // 360)
     return rows[::step]
 

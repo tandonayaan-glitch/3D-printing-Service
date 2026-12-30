@@ -21,6 +21,8 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=settings.port)
     parser.add_argument("--reset-password", action="store_true",
                         help="set a new administrator password from this computer")
+    parser.add_argument("--tls-cert", help="serve HTTPS with this certificate (PEM)")
+    parser.add_argument("--tls-key", help="private key for --tls-cert")
     args = parser.parse_args()
     host = "0.0.0.0" if args.lan else args.host
     services = Services(settings)
@@ -44,7 +46,8 @@ def main() -> None:
     if host == "0.0.0.0":
         print("Listening on the local network. Never port-forward this to the internet.")
     # proxy_headers off: client addresses are used for rate limiting and setup.
-    uvicorn.run(create_app(services), host=host, port=args.port, proxy_headers=False)
+    uvicorn.run(create_app(services), host=host, port=args.port, proxy_headers=False,
+                ssl_certfile=args.tls_cert, ssl_keyfile=args.tls_key)
 
 
 if __name__ == "__main__":

@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import tempfile
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 
 from .. import gcode_safety
 from ..errors import Refused
@@ -298,6 +302,23 @@ def storage_delete(request: Request, path: str, confirm: bool = False):
     _storage(request).delete(path)
     services(request).db.event("storage", "info", f"Deleted {path} from the printer")
     return {"ok": True}
+
+
+@router.get("/storage/download")
+def storage_download(request: Request, path: str):
+    if ".." in path or not path.startswith("/") or any(ord(c) < 32 for c in path):
+        raise Refused("Invalid path")
+    handle, name = tempfile.mkstemp(dir=services(request).settings.data_dir, suffix=".download")
+    os.close(handle)
+    target = Path(name)
+    try:
+        _storage(request).download(path, target)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    return FileResponse(target, filename=path.rsplit("/", 1)[-1],
+                        media_type="application/octet-stream",
+                        background=BackgroundTask(target.unlink, missing_ok=True))
 
 
 # -- camera --------------------------------------------------------------------
