@@ -6,13 +6,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
 def _env(name: str, default: str) -> str:
     return os.environ.get(f"A1STUDIO_{name}", default)
 
 
 @dataclass
 class Settings:
-    data_dir: Path = field(default_factory=lambda: Path(_env("DATA_DIR", "data")).resolve())
+    data_dir: Path = field(default_factory=lambda: Path(_env("DATA_DIR", str(PROJECT_ROOT / "data"))).resolve())
     host: str = field(default_factory=lambda: _env("HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: int(_env("PORT", "8000")))
     # Extra hostnames accepted in the Host header (DNS-rebinding protection).
@@ -23,7 +26,7 @@ class Settings:
     max_upload_mb: int = field(default_factory=lambda: int(_env("MAX_UPLOAD_MB", "300")))
     frontend_dir: Path = field(
         default_factory=lambda: Path(
-            _env("FRONTEND_DIR", str(Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+            _env("FRONTEND_DIR", str(PROJECT_ROOT / "frontend" / "dist"))
         )
     )
 

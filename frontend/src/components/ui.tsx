@@ -1,0 +1,93 @@
+import { ReactNode, useState } from 'react';
+import { useStore } from '../lib/store';
+
+export function Card({ title, actions, children, className = '' }: {
+  title?: string; actions?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <section className={`card ${className}`}>
+      {(title || actions) && (
+        <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{title}</h2>
+          <div className="flex flex-wrap gap-2">{actions}</div>
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <div>
+      <div className="label">{label}</div>
+      <div className="text-xl font-semibold tabular-nums">{value}</div>
+      {sub && <div className="text-xs text-muted">{sub}</div>}
+    </div>
+  );
+}
+
+export const Page = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className="mx-auto max-w-6xl space-y-4">
+    <h1 className="text-xl font-bold">{title}</h1>
+    {children}
+  </div>
+);
+
+export const Empty = ({ children }: { children: ReactNode }) => (
+  <p className="py-6 text-center text-sm text-muted">{children}</p>
+);
+
+export function PlateBanner() {
+  const { live, act } = useStore();
+  const status = live.status;
+  if (!status?.connected || status.telemetry.busy || live.plate_clear) return null;
+  return (
+    <div className="card flex flex-wrap items-center justify-between gap-3 !border-amber-500">
+      <div>
+        <div className="font-semibold">Build plate not confirmed clear</div>
+        <p className="text-sm text-muted">
+          Remove any printed part, then confirm. If the queue is running, confirming starts the next job.
+        </p>
+      </div>
+      <button className="btn-primary" onClick={() => act('/plate/clear', {}, { success: 'Plate confirmed clear' })}>
+        I checked: the plate is clear
+      </button>
+    </div>
+  );
+}
+
+export function Progress({ percent }: { percent: number }) {
+  return (
+    <div className="h-2 overflow-hidden rounded bg-line" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full bg-accent transition-all" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+    </div>
+  );
+}
+
+export function CameraView() {
+  const { live } = useStore();
+  const [on, setOn] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  if (!live.status?.configured) return <Empty>No printer configured.</Empty>;
+  return (
+    <div>
+      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-black">
+        {on && !failed ? (
+          <img key={attempt} src={`/api/camera/stream?n=${attempt}`} alt="Printer camera"
+            className="h-full w-full object-contain" onError={() => setFailed(true)} />
+        ) : (
+          <span className="text-sm text-gray-300">{failed ? 'Camera stream unavailable' : 'Camera off'}</span>
+        )}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+        <span>{live.status.simulated ? 'Simulated image' : 'About one frame per second'}</span>
+        <span className="flex gap-2">
+          <button className="btn" onClick={() => { setFailed(false); setOn(true); setAttempt((n) => n + 1); }}>Reconnect</button>
+          <button className="btn" onClick={() => setOn(!on)}>{on ? 'Stop' : 'Start'}</button>
+        </span>
+      </div>
+    </div>
+  );
+}

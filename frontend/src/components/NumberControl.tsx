@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../lib/api';
+import { useStore } from '../lib/store';
+import { useData } from '../lib/useData';
+
+interface Props {
+  label: string; unit: string; min: number; max: number; step?: number;
+  actual?: number | null; target?: number | null; defaultValue?: number;
+  presets?: number[]; presetKind?: string; disabled?: boolean; hint?: string;
+  onApply: (value: number) => Promise<unknown>;
+}
+
+/** Typed input, slider, steppers and presets for one numeric setting. */
+export function NumberControl(props: Props) {
+  const { label, unit, min, max, step = 1, actual, target, presets = [], presetKind, disabled, hint } = props;
+  const { toast } = useStore();
+  const [draft, setDraft] = useState(String(props.target ?? props.defaultValue ?? min));
+  const edited = useRef(false);
+  const saved = useData<{ id: number; kind: string; name: string; value: number }[]>('/presets');
+
+  // Follow the printer's target until the user starts typing.
+  useEffect(() => {
+    if (!edited.current && target !== null && target !== undefined) setDraft(String(target));
+  }, [target]);
+
+  const number = Number(draft);
+  const decimals = String(step).split('.')[1]?.length ?? 0;
+  const problem = draft.trim() === '' || !Number.isFinite(number) ? 'Enter a number'
+    : number < min || number > max ? `Allowed: ${min}–${max} ${unit}`
+    : Math.abs(number / step - Math.round(number / step)) > 1e-6 ? `Steps of ${step} ${unit}` : '';
+
+  const set = (next: string) => { edited.current = true; setDraft(next); };
+  const bump = (direction: number) =>
+    set((Math.min(max, Math.max(min, (Number.isFinite(number) ? number : min) + direction * step))).toFixed(decimals));
+  const apply = async () => {
+    if (problem || disabled) return;
+    await props.onApply(number);
+    edited.current = false;
+  };
+  const savePreset = async () => {
+    try {
+      await api('POST', '/presets', { kind: presetKind, name: `${number} ${unit}`, value: number });
+      saved.reload();
+    } catch (error) { toast((error as Error).message, 'error'); }
+  };
+
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-medium">{label}</span>
+        {(actual !== undefined || target !== undefined) && (
+          <span className="text-sm tabular-nums text-muted">
+            {actual !== undefined && <>Actual <b className="text-ink">{actual ?? '—'}</b> </>}
+            {target !== undefined && <>Target <b className="text-ink">{target ?? '—'}</b> </>}{unit}
+          </span>
+        )}
+      </div>
+      <input type="range" className="my-2 w-full" min={min} max={max} step={step} aria-label={`${label} slider`}
+        value={Number.isFinite(number) ? number : min} disabled={disabled} onChange={(e) => set(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn w-9" onClick={() => bump(-1)} disabled={disabled} aria-label={`Decrease ${label}`}>−</button>
+        <input className="field w-24 text-right tabular-nums" inputMode="decimal" aria-label={label} value={draft}
+          disabled={disabled} onChange={(e) => set(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} />
+        <span className="text-sm text-muted">{unit}</span>
+        <button className="btn w-9" onClick={() => bump(1)} disabled={disabled} aria-label={`Increase ${label}`}>+</button>
+        <button className="btn-primary" onClick={apply} disabled={disabled || !!problem}>Apply</button>
+        {props.defaultValue !== undefined && (
+          <button className="btn" disabled={disabled} onClick={() => set(String(props.defaultValue))}>Reset</button>
+        )}
+      </div>
+      {(problem || hint) && <p className={`mt-1 text-xs ${problem ? 'text-red-500' : 'text-muted'}`}>{problem || hint}</p>}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {presets.map((p) => (
+          <button key={p} className="chip hover:border-accent" disabled={disabled} onClick={() => set(String(p))}>{p} {unit}</button>
+        ))}
+        {presetKind && saved.data?.filter((p) => p.kind === presetKind && !presets.includes(p.value)).map((p) => (
+          <span key={p.id} className="chip">
+            <button disabled={disabled} onClick={() => set(String(p.value))}>★ {p.name}</button>
+            <button aria-label={`Delete preset ${p.name}`} className="text-muted"
+              onClick={() => api('DELETE', `/presets/${p.id}`).then(saved.reload)}>×</button>
+          </span>
+        ))}
+        {presetKind && !problem && !presets.includes(number) && (
+          <button className="chip text-muted hover:border-accent" onClick={savePreset}>＋ save preset</button>
+        )}
+      </div>
+    </div>
+  );
+}
