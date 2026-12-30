@@ -102,7 +102,8 @@ export default function Dashboard() {
   const status = live.status;
   if (!status) return <Page title="Dashboard"><Skeleton className="h-64" /><div className="grid gap-4 md:grid-cols-3"><Skeleton /><Skeleton /><Skeleton /></div></Page>;
 
-  const sample = !status.connected;
+  // Sample readings only before any printer exists: a real one that drops out must look offline.
+  const sample = !status.configured;
   const t = sample ? SAMPLE : status.telemetry;
   const shown = sample ? <Badge tone="warning">Sample</Badge> : null;
   const nozzleTrend = sample ? sampleTrend(220, 24) : (temps.data ?? []).slice(-90).map((r) => r.nozzle);
@@ -113,7 +114,7 @@ export default function Dashboard() {
     <Page title="Dashboard" description={sample ? 'Showing sample data' : status.simulated ? 'Simulated printer' : `Connected through ${status.via.name}`}>
       {sample && (
         <Callout tone="warning" title="Sample data: no printer is connected" actions={<>
-          <button className="btn-primary" onClick={() => act('/printer/simulator', {}, { success: 'Simulator connected' })} disabled={status.configured && !status.simulated}><FlaskConical size={14} aria-hidden />Start simulator</button>
+          <button className="btn-primary" onClick={() => act('/printer/simulator', {}, { success: 'Simulator connected' })}><FlaskConical size={14} aria-hidden />Start simulator</button>
           <Link className="btn" to="/settings">Set up printer</Link>
         </>}>
           The printer, temperatures, progress and spools below are invented to show the layout. Queue, history and activity are your real records.

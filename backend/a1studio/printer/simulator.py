@@ -12,7 +12,6 @@ import threading
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import threemf
 from ..errors import Refused
 from .camera import FrameSource
 from .ftps import StorageError
@@ -290,6 +289,9 @@ class SimulatedPrinter:
 
     def _read_file(self, name: str, gcode: str) -> int | None:
         """Duration and layer count of the plate being "printed"."""
+        # Imported here: gateways run this module without the server's 3MF parser.
+        from .. import threemf
+
         try:
             for plate in threemf.parse(self.storage.root / name)["plates"]:
                 if plate["gcode"] == gcode:

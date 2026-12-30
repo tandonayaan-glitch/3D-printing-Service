@@ -154,8 +154,38 @@ was tracked). Sources: [forum: continue after power off](https://forum.bambulab.
 
 Recolouring a sliced file can only change **which spool feeds each filament**
 (`ams_mapping`). Painting areas needs slicing again, so the paint tool writes a
-painted 3MF for Bambu Studio. That export has been re-opened by A1 Studio but
-**not yet opened in Bambu Studio**.
+painted 3MF for Bambu Studio (see verification below).
+
+## Command verification (2026-12-30)
+
+"Matches" means the message agrees with another implementation's source, **not**
+that it was tried on an A1.
+
+| Function | What A1 Studio sends | Checked against | Verdict |
+|---|---|---|---|
+| Telemetry | MQTT `pushall`, `get_version`, merged deltas | ha-bambulab, OpenBambuAPI | Matches |
+| Pause, resume, stop, speed mode, light, skip objects | `pause`, `print_speed`, `ledctrl`, `skip_objects` | ha-bambulab | Matches |
+| Bed, nozzle, part fan | `gcode_line` `M140`, `M104`, `M106 P1` | ha-bambulab | Matches |
+| Jog, home, extrude | `gcode_line` with the soft-endstop wrapper | ha-bambulab | Matches |
+| Calibration | `calibration` option bits 1, 2, 3 | Bambu Studio | Matches |
+| Start print | `project_file`, `file:///sdcard/...` | ha-bambulab (A1 is on the `file:///sdcard` list) | Matches |
+| Load/unload from AMS lite | `ams_change_filament` | Bambu Studio, ha-bambulab | Matches |
+| Load external spool | `ams_id` 255, `slot_id` 0, `target` 254 | ha-bambulab sends 254; Bambu Studio's code would send 255 | **Uncertain** |
+| Slot colour/material | `ams_filament_setting` | Bambu Studio | Matches. Studio also sends `extrusion_cali_sel` afterwards to reset flow calibration; A1 Studio does not, so the previous filament's value may remain |
+| Auto recovery option | `print_option` `auto_recovery` | Bambu Studio also sends an `option` bitfield | **Uncertain** |
+| File transfer | Implicit FTPS 990, TLS session reuse | ha-bambulab; tested against a local stand-in | Assumed |
+| Camera | TLS 6000, 80-byte login, JPEG frames | ha-bambulab; tested against a local stand-in | Assumed |
+| Developer Mode | `fun` bit `0x20000000` | ha-bambulab | Matches |
+| M220, M221 | `gcode_line` | No A1 confirmation | Experimental |
+
+### Painted 3MF, verified
+
+`tools/verify_with_bambu_studio.sh` runs Bambu Studio 02.09.02.62 (the
+linuxserver container image, networking off): it builds a two-object project,
+A1 Studio paints it, Studio slices the result with tool changes for both
+filaments, and A1 Studio reads the sliced file without errors. Only
+`paint_color` attributes differ from the original archive. The desktop
+application window has not been tried.
 
 ## Bed clearing (future)
 

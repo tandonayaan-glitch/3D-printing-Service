@@ -32,31 +32,71 @@ To update: `git pull`, then run `python3 install.py` again.
 2. In A1 Studio → Settings enter the IP address, serial number and access code,
    press **Test connection**, then **Save and connect**.
 
-No printer handy? Press **Use simulator**.
+No printer handy? Press **Start simulator** on the Dashboard (or **Use
+simulator** in Settings). A yellow bar marks everything as simulated; its
+**Scenarios** button starts a sample print and causes pauses, faults, network
+drops and power cuts.
 
 LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 
 ## What it does
 
-Live telemetry and camera; bed, nozzle, fan, light and speed control; XYZ jog,
-exact moves and homing; extrude, retract, load, unload; sliced `.gcode.3mf`
-library with previews; print queue with repeat counts and infinite repeat;
-history, analytics, maintenance reminders; a guarded G-code console.
+- **Dashboard:** printer drawing, progress and finish time, temperatures with
+  history, fans, spools, camera, queue, recent prints, connection. While nothing
+  is connected it shows clearly labelled sample data with controls disabled.
+- **Printer:** temperatures, fan, light, speed; jog, home and position;
+  load, unload, extrude; nozzle records.
+- **Library and queue:** sliced `.gcode.3mf` files in grid or list, search and
+  sorting, compatibility badges, repeat counts and infinite repeat. Every copy
+  waits for you to confirm the plate is clear.
+- **Colour Studio:** paint STL/3MF models (brush, smart fill, stripes, per
+  object), save projects, export a painted 3MF; preview sliced toolpaths in 3D
+  and choose which spool prints each colour; set AMS lite slot colours.
+- **Insights:** history, analytics, Smart Recovery, maintenance.
+- **Extras:** command menu (Ctrl/Cmd+K), light and dark, accent colours, phone
+  layout, guarded G-code console.
 
-**Colour Studio:** set the colour and material of each AMS lite slot; preview a
-sliced plate in 3D and choose which spool prints each colour; paint an STL or
-3MF model and save it for slicing in Bambu Studio.
-
-Every copy waits for you to confirm the build plate is clear.
-
-It can reach the printer directly or through a small **gateway** on a Raspberry
-Pi, any Linux box, an Android phone (Termux) or an ESP32-S3 — see
-[GATEWAY_ARCHITECTURE.md](GATEWAY_ARCHITECTURE.md). **Smart Recovery** tracks
-interruptions and guides the printer's own power-loss recovery.
-
+It can reach the printer directly or through a small **gateway** (below).
 What is deliberately not done or not possible: [restrictions.md](restrictions.md).
 
-A self-contained demo of the interface with fake data (no server, no printer):
+## Gateways (only if this computer cannot reach the printer)
+
+Start A1 Studio with `--lan`, open **Connectivity → Create pairing code**, then
+on the gateway, from a copy of this repository:
+
+Linux or Raspberry Pi:
+
+```bash
+bash gateway/linux/install.sh
+```
+
+```bash
+~/.local/bin/a1gateway setup
+```
+
+```bash
+systemctl --user start a1gateway
+```
+
+Android (Termux):
+
+```bash
+bash gateway/termux/install.sh
+```
+
+```bash
+a1gateway setup
+```
+
+```bash
+a1gateway-start
+```
+
+ESP32-S3 (telemetry and basic controls only; never run on a board):
+[gateway/esp32/README.md](gateway/esp32/README.md). Design:
+[GATEWAY_ARCHITECTURE.md](GATEWAY_ARCHITECTURE.md).
+
+A self-contained demo of the interface with fake data:
 `cd frontend && python3 demo/build.py`, then open `demo/dist/a1-studio-demo.html`.
 
 ## Keep it private
@@ -90,7 +130,10 @@ cd backend && ../.venv/bin/python -m pytest
 ```
 
 ```bash
-cd frontend && npm run dev
+cd frontend && npm run check
 ```
 
-The dev server proxies `/api` to a backend on port 8000.
+Python checks (install `mypy` and `ruff` first): `mypy` and `ruff check .` from
+the repository root. Browser walkthrough (needs Playwright): `tools/e2e.sh`.
+Painted-file check against Bambu Studio (needs Docker):
+`tools/verify_with_bambu_studio.sh`. `npm run dev` proxies `/api` to port 8000.

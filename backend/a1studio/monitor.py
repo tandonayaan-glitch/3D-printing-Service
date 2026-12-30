@@ -147,6 +147,13 @@ class Monitor:
             hook(record)
         self.on_print_finished(record)
 
+    def close_unseen(self, record: dict, reason: str) -> None:
+        """End a tracked print whose outcome can no longer be observed."""
+        with self._lock:
+            current = self.open_print()
+            if current and current["id"] == record["id"]:
+                self._finish(current, "unknown", reason)
+
     def abandon(self, record: dict, reason: str) -> None:
         with self._lock:
             current = self.open_print()

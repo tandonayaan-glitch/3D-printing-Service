@@ -66,7 +66,7 @@ export default function Queue() {
                   {item.has_thumbnail && <img src={`/api/files/${item.file_id}/plates/${item.plate}/thumbnail`} alt="" className="h-full w-full object-contain" />}
                 </span>
                 <span className="min-w-40 flex-1">
-                  <span className="flex items-center gap-2"><span className="truncate font-medium">{item.file_name} · plate {item.plate}</span><Badge tone={TONE[item.state]}>{item.state}</Badge></span>
+                  <span className="flex items-center gap-2"><span className="truncate font-medium">{item.file_name} · plate {item.plate}</span><Badge tone={TONE[item.state]}>{item.state}</Badge>{!!item.simulated !== !!live.status?.simulated && <Badge tone="warning">{item.simulated ? 'Queued in simulator: will not print here' : 'Real job: not run in simulator'}</Badge>}</span>
                   <span className="flex items-center gap-1 text-xs text-muted">{item.completed} done{item.failed > 0 && `, ${item.failed} failed`} · {item.remaining === null ? <><Forever size={13} aria-hidden />repeats forever</> : `${item.remaining} remaining`} · {duration(item.print_seconds)} each</span>
                   {item.copies !== null && <span className="mt-1.5 block max-w-xs"><Progress label="Copies done" percent={(100 * item.completed) / item.copies} /></span>}
                 </span>

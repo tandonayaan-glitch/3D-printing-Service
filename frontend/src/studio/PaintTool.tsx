@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Card } from '../components/ui';
 import { when } from '../lib/format';
 import { useStore } from '../lib/store';
-import { export3mf, load3mf, loadStl, MAX_TRIANGLES, neighbours, repaint3mf, SAMPLES, settle, subdivide, type Part, type Source, type Triangles } from './mesh';
+import { export3mf, load3mf, loadStl, MAX_TRIANGLES, neighbours, repaint3mf, SAMPLES, settle, subdivide, UNTOUCHED, type Part, type Source, type Triangles } from './mesh';
 import { COLOURS, colourName, rgb } from './palette';
 import { deleteProject, listProjects, saveProject, type Project } from './projects';
 import { createScene } from './scene';
@@ -13,6 +13,7 @@ import { Swatches } from './Swatches';
 type Tool = 'orbit' | 'brush' | 'fill' | 'pick' | 'erase';
 const TOOLS: [Tool, string, LucideIcon, string][] = [['orbit', 'Rotate', Rotate3d, 'R'], ['brush', 'Brush', Brush, 'B'], ['fill', 'Smart fill', PaintBucket, 'F'], ['pick', 'Pick colour', Droplet, 'I'], ['erase', 'Eraser', Eraser, 'E']];
 const DEFAULTS = ['#F8FAFC', '#E63946', '#1D4ED8', '#FFD60A'];
+const shownSlot = (m: { source?: Source }, f: number, value: number) => (value === UNTOUCHED ? m.source!.under[f] : value);
 const VIEWS: [string, [number, number, number] | null][] = [['Fit', null], ['Top', [0, -0.001, 1]], ['Front', [0, -1, 0]], ['Side', [1, 0, 0]], ['3D', [0.8, -1.2, 0.8]]];
 const demo = () => !!(window as { demoCameraImage?: string }).demoCameraImage;
 
@@ -45,7 +46,7 @@ export default function PaintTool() {
     const colours = settings.current.palette.map((c) => new THREE.Color().setRGB(...(rgb(c).map((v) => v / 255) as [number, number, number]), THREE.SRGBColorSpace));
     const attribute = m.mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
     const array = attribute.array as Float32Array;
-    m.paint.forEach((slot, f) => { const c = colours[slot] ?? colours[0]; for (let k = 0; k < 3; k++) array.set([c.r, c.g, c.b], f * 9 + k * 3); });
+    m.paint.forEach((value, f) => { const c = colours[shownSlot(m, f, value)] ?? colours[0]; for (let k = 0; k < 3; k++) array.set([c.r, c.g, c.b], f * 9 + k * 3); });
     attribute.needsUpdate = true;
     view.current?.render();
   }, []);
@@ -53,7 +54,7 @@ export default function PaintTool() {
   const refresh = useCallback((name?: string) => {
     const m = model.current;
     setInfo((old) => ({
-      name: name ?? old.name, triangles: m?.paint.length ?? 0, used: [...new Set(m?.paint)].sort((a, b) => a - b),
+      name: name ?? old.name, triangles: m?.paint.length ?? 0, used: [...new Set(m ? Array.from(m.paint, (v, f) => shownSlot(m, f, v)) : [])].sort((a, b) => a - b),
       projectFilaments: m?.source?.colours.length ?? 0, fromFile: !!m?.source,
       parts: (m?.parts ?? []).map((p, i) => ({ ...p, hidden: m!.hidden.has(i) })), undo: undo.current.length, redo: redo.current.length,
     }));
@@ -126,7 +127,7 @@ export default function PaintTool() {
       const m = model.current!;
       const { tool: t, active: slot, radius: r, angle: a } = settings.current;
       const start = found.faceIndex!;
-      if (t === 'pick') { setActive(m.paint[start]); setTool('brush'); return; }
+      if (t === 'pick') { setActive(shownSlot(m, start, m.paint[start])); setTool('brush'); return; }
       const value = t === 'erase' ? 0 : slot;
       const p = m.triangles;
       const normal = (f: number) => new THREE.Triangle(...[0, 3, 6].map((k) => new THREE.Vector3().fromArray(p, f * 9 + k)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]).getNormal(new THREE.Vector3());
@@ -209,7 +210,7 @@ export default function PaintTool() {
   const paletteFor = (colours: string[], paint: Uint8Array | undefined) => {
     const next = [...palette];
     colours.forEach((c, i) => { next[i] = c; });
-    const needed = paint ? paint.reduce((a, b) => Math.max(a, b), 0) + 1 : 0;
+    const needed = paint ? paint.reduce((a, b) => (b === UNTOUCHED ? a : Math.max(a, b)), 0) + 1 : 0;
     while (next.length < needed) next.push(COLOURS[(6 + next.length) % COLOURS.length][1]);
     return next;
   };

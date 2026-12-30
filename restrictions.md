@@ -50,7 +50,25 @@ Each was skipped or limited as described; everything else was built.
 | Requested | Why not | What exists instead |
 |---|---|---|
 | Paint directly onto a sliced file, or slice inside A1 Studio | Needs a slicer; editing sliced G-code is unsafe | Paint the model, save a 3MF, slice in Bambu Studio |
+| Edit partly painted triangles from Bambu Studio's brush | Only whole-triangle paint is shown | They are kept untouched unless you paint over them |
+| Finer mesh on a 3MF | It would rebuild the file and lose objects and settings | STL and practice shapes only |
+| Keep a changed palette inside the 3MF | Rewriting project filament settings is risky | Only paint is written; set colours in Bambu Studio |
+| Share paint projects between devices | Projects are kept in the browser | Save the painted 3MF |
 | Change colours to anything by software alone | Colour comes from the filament on the spool | Map each filament to a slot; preview any colour |
 | More than 4 colours in one print | The A1 takes one AMS lite | Palette warns above 4 |
 | Texture or image painting, stickers, text on the model | Not built | Brush, smart fill, stripes, full fill |
 | Switch on AMS backup spools from the app | Command not verified for A1 | Use the printer's screen |
+
+## Security limits
+
+| Limit | Detail |
+|---|---|
+| Gateway stores the access code unencrypted | Linux/Termux: a JSON file readable only by its owner (mode 0600). ESP32: unencrypted flash unless you enable flash and NVS encryption. The main app encrypts its copy with a key file kept beside the database, which protects a copied database but not a copied data folder. |
+| Plain HTTP between browser and A1 Studio | Use `--tls-cert`/`--tls-key` on a network you do not trust |
+| One administrator, no roles | Everyone with the password can do everything |
+
+## Simulator
+
+It imitates the printer's messages, not its physics or firmware. Timings, error
+codes and the behaviour after a power cut are invented approximations and prove
+nothing about a real A1. Its camera is a still picture.

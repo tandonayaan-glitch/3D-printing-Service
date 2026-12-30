@@ -92,3 +92,28 @@ def test_no_heater_alarm_after_an_outage(services, sim):
     services.manager._on_status(True, None)
     report(sim, nozzle_temper=40, nozzle_target_temper=220)
     assert not [e for e in services.db.all("SELECT * FROM events") if e["kind"] == "temperature"]
+
+
+def test_simulator_queue_never_reaches_a_printer(services, sim, add_file):
+    record = add_file()
+    services.jobs.add(record["id"], 1, copies=3)
+    services.jobs.set_paused(False)
+    assert services.jobs.next_item()
+    sim.simulated = False  # pretend this link is hardware
+    services.control.set_plate_clear(True)
+    services.jobs.tick()
+    assert services.jobs.next_item() is None
+    assert not any("project_file" in str(sent) for sent in sim.received)
+
+
+def test_changing_connection_pauses_the_queue_and_closes_the_print(services, sim, add_file):
+    record = add_file()
+    item = services.jobs.add(record["id"], 1, copies=2)
+    services.jobs.set_paused(False)
+    services.control.set_plate_clear(True)
+    services.jobs.tick()
+    assert services.monitor.open_print()
+    services.save_printer("127.0.0.1", "A" * 15, "12345678", False)
+    assert services.jobs.paused and not services.monitor.open_print()
+    assert services.db.one("SELECT state FROM queue WHERE id=?", (item,))["state"] == "pending"
+    services.jobs.remove(item)

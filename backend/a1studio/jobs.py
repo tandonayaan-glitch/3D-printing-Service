@@ -67,7 +67,7 @@ class JobService:
         return self.db.insert(
             "queue", file_id=file_id, plate=plate, position=position, priority=priority,
             copies=copies, options=json.dumps({**DEFAULT_OPTIONS, **(options or {})}),
-            created_at=time.time(),
+            created_at=time.time(), simulated=int(self.manager.is_simulated),
         )
 
     def _item(self, item_id: int) -> dict:
@@ -111,9 +111,10 @@ class JobService:
                 self.db.update("queue", item_id, position=position)
 
     def next_item(self) -> dict | None:
+        # A job queued while simulating must never start on a real printer, or the reverse.
         return self.db.one(
             "SELECT * FROM queue WHERE state='pending' AND (copies IS NULL OR completed<copies) "
-            "ORDER BY priority DESC, position LIMIT 1"
+            "AND simulated=? ORDER BY priority DESC, position LIMIT 1", (int(self.manager.is_simulated),)
         )
 
     def overview(self) -> dict:
@@ -139,7 +140,8 @@ class JobService:
             seconds += (plate["print_seconds"] or 0) * item["remaining"]
             grams += (plate["weight_g"] or 0) * item["remaining"]
         # The running job comes round again if it has copies beyond the current one.
-        upcoming = next((i for i in items if (i["state"] == "pending" and i["remaining"] != 0)
+        usable = [i for i in items if bool(i["simulated"]) == self.manager.is_simulated]
+        upcoming = next((i for i in usable if (i["state"] == "pending" and i["remaining"] != 0)
                          or (i["state"] == "active" and (i["remaining"] is None or i["remaining"] > 1))), None)
         return {
             "paused": self.paused,

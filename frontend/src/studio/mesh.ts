@@ -4,6 +4,8 @@ import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 
 /** Flat triangle soup: 9 numbers per triangle. */
 export type Triangles = Float32Array;
+/** Paint value of a partly painted 3MF triangle the user has not touched. */
+export const UNTOUCHED = 255;
 
 export const MAX_TRIANGLES = 400_000;
 // Bambu Studio's encoding of "whole triangle painted with filament N" (Model.cpp, CONST_FILAMENTS).
@@ -78,6 +80,8 @@ export interface Source {
   /** Triangles that are copies of each other (instances share one mesh), as a ring. */
   twin: Int32Array;
   initial: Uint8Array;
+  /** The filament an untouched, partly painted triangle is shown in. */
+  under: Uint8Array;
   /** Filament colours of the project, if it records them. */
   colours: string[];
 }
@@ -145,7 +149,7 @@ export function load3mf(buffer: ArrayBuffer): Loaded {
     }
     if (name === main) for (const item of tags(xml, 'item')) items.push({ key: ref(item), id: item.getAttribute('objectid')!, matrix: matrixOf(item.getAttribute('transform')) });
   }
-  const out: number[] = [], paint: number[] = [], file: string[] = [], index: number[] = [];
+  const out: number[] = [], paint: number[] = [], under: number[] = [], file: string[] = [], index: number[] = [];
   const point = new THREE.Vector3();
   const emit = (key: string, matrix: THREE.Matrix4, extruder: number, id: string, depth: number) => {
     const object = objects.get(key);
@@ -158,7 +162,10 @@ export function load3mf(buffer: ArrayBuffer): Loaded {
       if (out.length > MAX_TRIANGLES * 9) throw new Error('Model has too many triangles');
       // Whole-triangle paint is shown; partly painted triangles show the object's filament but are kept.
       const painted = code ? PAINT_CODES.indexOf(code) : -1;
-      paint.push(painted >= 0 ? painted : Math.min(15, Math.max(0, extruder - 1)));
+      const base = Math.min(15, Math.max(0, extruder - 1));
+      under.push(base);
+      // Any explicit paint on a partly painted triangle, even the same filament, must replace its detail.
+      paint.push(painted >= 0 ? painted : code ? UNTOUCHED : base);
       file.push(object.name);
       index.push(object.first + t);
     });
@@ -186,7 +193,7 @@ export function load3mf(buffer: ArrayBuffer): Loaded {
   const initial = Uint8Array.from(paint);
   return {
     triangles: new Float32Array(out), paint: initial.slice(), parts,
-    source: { files, file, index: Int32Array.from(index), twin, initial, colours: projectColours(files['Metadata/project_settings.config']) },
+    source: { files, file, index: Int32Array.from(index), twin, initial, under: Uint8Array.from(under), colours: projectColours(files['Metadata/project_settings.config']) },
   };
 }
 
@@ -195,7 +202,7 @@ export function load3mf(buffer: ArrayBuffer): Loaded {
 export function repaint3mf(source: Source, paint: Uint8Array): Uint8Array {
   const changes = new Map<string, Map<number, number>>();
   for (let f = 0; f < paint.length; f++) {
-    if (paint[f] === source.initial[f]) continue;
+    if (paint[f] === source.initial[f] || paint[f] === UNTOUCHED) continue;
     let wanted = changes.get(source.file[f]);
     if (!wanted) changes.set(source.file[f], (wanted = new Map()));
     wanted.set(source.index[f], paint[f]);

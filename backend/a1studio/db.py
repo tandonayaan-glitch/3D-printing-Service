@@ -120,6 +120,9 @@ MIGRATIONS: list[str] = [
         state TEXT NOT NULL, message TEXT NOT NULL
     );
     """,
+    """
+    ALTER TABLE queue ADD COLUMN simulated INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

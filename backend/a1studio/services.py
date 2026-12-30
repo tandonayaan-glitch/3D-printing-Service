@@ -178,7 +178,14 @@ class Services:
     def connect(self) -> None:
         # Whatever happens to a tracked print while the link is replaced is unseen.
         self.recovery.interrupted("reconnected", "The printer connection was re-established")
+        # The queue never carries on by itself across a change of connection.
+        self.jobs.set_paused(True, "The printer connection changed; check the printer, then resume")
         gateway_id = self.selected_gateway()
+        # A record left open by the simulator must not be attributed to real hardware, or vice versa.
+        simulating = not gateway_id and bool((self.db.get_setting("printer") or {}).get("simulator"))
+        open_print = self.monitor.open_print()
+        if open_print and bool(open_print["simulated"]) != simulating:
+            self.monitor.close_unseen(open_print, "The connection changed between the simulator and a printer")
         if gateway_id:
             self.control.set_plate_clear(False)
             link = GatewayLink(self.sessions, gateway_id, self.gateways.get(gateway_id)["name"])
@@ -188,10 +195,6 @@ class Services:
         config = self.db.get_setting("printer")
         if not config:
             return
-        # A record left open by the simulator must not be attributed to real hardware, or vice versa.
-        open_print = self.monitor.open_print()
-        if open_print and bool(open_print["simulated"]) != bool(config.get("simulator")):
-            self.db.update("prints", open_print["id"], state="unknown")
         self.control.set_plate_clear(False)
         if config.get("simulator"):
             storage = SimulatedStorage(self.settings.data_dir / "simulated_sd")

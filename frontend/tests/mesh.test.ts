@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { export3mf, load3mf, loadStl, neighbours, repaint3mf, SAMPLES, settle, subdivide } from '../src/studio/mesh';
+import { export3mf, load3mf, loadStl, neighbours, repaint3mf, SAMPLES, settle, subdivide, UNTOUCHED } from '../src/studio/mesh';
 
 const buffer = (data: Uint8Array) => data.slice().buffer as ArrayBuffer;
 const tri = (a: number, b: number, c: number, extra = '') => `<triangle v1="${a}" v2="${b}" v3="${c}"${extra}/>`;
@@ -30,8 +30,9 @@ describe('opening a 3MF project', () => {
     expect(loaded.source.colours).toEqual(['#111111', '#222222', '#333333']);
   });
   it('shows explicit paint, else the object filament', () => {
-    // unpainted -> filament 3 (index 2), "8" -> filament 2, partly painted -> object filament
-    expect(Array.from(loaded.paint.slice(0, 4))).toEqual([2, 1, 2, 2]);
+    // unpainted -> filament 3 (index 2), "8" -> filament 2, partly painted -> kept, shown in the object filament
+    expect(loaded.source.under[2]).toBe(2);
+    expect(Array.from(loaded.paint.slice(0, 4))).toEqual([2, 1, UNTOUCHED, 2]);
   });
   it('links the copies of each triangle', () => {
     expect(loaded.source.twin[0]).toBe(4);
@@ -57,6 +58,13 @@ describe('saving paint back into the project', () => {
     expect(text).toContain(tri(0, 1, 3, ' paint_color="4"'));
     expect(text).toContain('paint_color="1C3"');
     expect(load3mf(buffer(zipSync(saved))).paint).toEqual(loaded.paint);
+  });
+  it('replaces partial paint even when painted with the filament it was shown in', () => {
+    const loaded = load3mf(buffer(project()));
+    loaded.paint[2] = loaded.paint[6] = 2;
+    const text = strFromU8(unzipSync(repaint3mf(loaded.source, loaded.paint))['3D/Objects/object_1.model']);
+    expect(text).not.toContain('paint_color="1C3"');
+    expect(text).toContain(tri(0, 3, 2, ' paint_color="0C"'));
   });
   it('rejects files that hold no printable mesh', () => {
     expect(() => load3mf(buffer(zipSync({ 'Metadata/plate_1.gcode': strToU8('G28') })))).toThrow(/No model/);

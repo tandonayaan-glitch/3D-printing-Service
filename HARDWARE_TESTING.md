@@ -1,61 +1,94 @@
 # First run on a real A1
 
-You run these, in order, standing next to the printer with the power switch in
-reach. Stop at the first surprise. Nothing here has been verified yet.
+Run these yourself, in order, standing next to the printer with its power switch
+in reach. **Stop at the first surprise** and write down what you saw. Nothing
+below has been verified on a real A1.
 
-Preparation: firmware 01.05.00.00 or newer (research was against 01.09.00.00),
-LAN Only + Developer Mode on, microSD inserted, plate empty.
+Start A1 Studio:
 
-## 1. Read-only (no motion, no heat)
-- [ ] Settings → Test connection: MQTT, FTPS and camera all pass
-- [ ] Temperatures, firmware, Wi-Fi, nozzle size match the printer screen
-- [ ] Developer Mode shows "on"
-- [ ] Camera picture is live
-- [ ] Settings → Printer storage lists the card
-- [ ] Unplug the printer's network / power: app shows disconnected, then recovers
+```bash
+python3 install.py
+```
+
+```bash
+python3 run.py
+```
+
+Add `--lan` only if another device (or a gateway) must reach it.
+
+## 0. Before the printer (5 minutes, no hardware)
+- [ ] Sign in, press **Start simulator** on the Dashboard
+- [ ] Scenarios → **Start the sample print**; try Pause, Resume, Stop
+- [ ] Scenarios → **Power cut**, **Power returns**, **Resume on printer screen**;
+      read what Recovery says at each step, so you recognise it later
+
+## Preparation
+- [ ] Firmware 01.05.00.00 or newer (research used up to 01.09.00.00); note yours
+- [ ] On the printer: **LAN Only Mode** on, then **Developer Mode** on
+- [ ] microSD card inserted, build plate empty, nothing queued
+- [ ] Note IP address, serial number and access code
+
+## 1. Read-only: nothing moves, nothing heats
+- [ ] Settings → enter the details → **Test connection** (not Save yet).
+      MQTT, FTPS and camera should each pass. This sends no commands.
+- [ ] Leave **Verify printer certificate** on. If it fails, stop and report the message.
+- [ ] **Save and connect**. The yellow SIMULATION bar must disappear.
+- [ ] Dashboard: temperatures, firmware, Wi-Fi and nozzle size match the printer screen
+- [ ] Settings → Diagnostics: Developer Mode "on", microSD "present"
+- [ ] Monitoring: the camera picture is live
+- [ ] Settings → Storage lists the card
+- [ ] Filament and Colour Studio → AMS lite show the spools as the printer does
+- [ ] Unplug the printer for a minute: the app shows disconnected, then reconnects
 
 ## 2. Harmless outputs
-- [ ] Light off and on
+- [ ] Light off, then on
 - [ ] Part fan 30 %, then 0
 
-## 3. Heat
-- [ ] Bed 35 °C, then 0
-- [ ] Nozzle 180 °C, then 0
+## 3. Settings stored on the printer (no motion)
+- [ ] Colour Studio → change one AMS slot's colour; the printer screen updates
+- [ ] Change it back. Note whether the slot's flow calibration setting changed.
 
-## 4. Motion (plate empty)
-- [ ] Home all — note how long it takes
-- [ ] Homing chips turn to "homed"
-- [ ] Z +1 (head must go **up**), Z −1
-- [ ] X +1 (head right), Y +1 (bed should move **forward**) — report any reversed direction
-- [ ] Home X alone, Home Y alone, Home Z alone
+## 4. Heat
+- [ ] Bed 35 °C, watch it, then 0
+- [ ] Nozzle 180 °C, watch it, then 0
+
+## 5. Motion (plate empty, hand on the switch)
+- [ ] Home all; note how long it takes
+- [ ] Homing badges turn to "homed"
+- [ ] Z +1 (head goes **up**), Z −1
+- [ ] X +1 (head **right**), Y +1 (bed **forward**). Report any reversed direction and stop.
+- [ ] Home X, Home Y, Home Z separately
 - [ ] Go to X 128, Y 128, Z 50
 
-## 5. Filament
-- [ ] At printing temperature: extrude 5, retract 5
-- [ ] Unload, then load (external spool and, if fitted, AMS lite)
+## 6. Filament (stay at the printer)
+- [ ] At printing temperature: extrude 5 mm, retract 5 mm
+- [ ] Unload, then load from AMS slot 1
+- [ ] Unload, then load the external spool. **The external-spool load command is
+      the least certain one**: the two reference programs disagree about it.
 
-## 6. Printing
-- [ ] Upload a small real export; check thumbnail, time, weight, nozzle
-- [ ] Print now; watch the first layer
-- [ ] Pause, resume; on a second run, Stop
-- [ ] Queue two copies; confirm it waits for plate clearance between them
+## 7. Printing
+- [ ] Upload a small real Bambu Studio export; check thumbnail, time, weight, nozzle
+- [ ] Colour Studio → Print preview shows its toolpaths
+- [ ] Print now; watch the whole first layer
+- [ ] Pause, resume. On a second run, Stop.
+- [ ] Queue two copies; confirm it waits for your plate confirmation between them
 - [ ] Multi-object plate: skip one object
+- [ ] Two-colour plate: choose slots, print, check the colours
 
-## 7. Optional / experimental
-- [ ] Speed modes; M220; M221; calibration
+## 8. Painted files
+- [ ] Paint a model, **Save painted 3MF**, open it in the Bambu Studio app:
+      the paint is there. (The command-line slicer was verified; the app window was not.)
 
-Record firmware version and results in `info.md`.
-
-## 8. Gateways and recovery (after sections 1-6 pass)
+## 9. Gateways and recovery (after 1–7 pass)
 - [ ] Pair a Linux or Termux gateway; repeat sections 1, 2 and one small print
-- [ ] ESP32-S3: flash, configure, check telemetry and the light
-- [ ] During a print, turn your router off for a minute: the print should continue
-- [ ] Power loss (only if you choose to, on a throwaway part): note what the
-      printer screen offers and what A1 Studio's Recovery history shows
-- [ ] Pause from the printer screen: note the stage and any code shown
+- [ ] ESP32-S3: flash, configure; check telemetry and the light only
+- [ ] During a print, turn the router off for a minute: the print should continue
+      and Recovery should report it
+- [ ] Power loss, only if you choose to, on a throwaway part: note what the
+      printer screen offers and what Recovery's timeline shows
+- [ ] Pause from the printer screen: note the stage and any error code
 
-## 9. Colour (with AMS lite)
-- [ ] Colour Studio shows the four spools as the printer screen does
-- [ ] Change one slot's colour; the printer screen updates
-- [ ] Save a painted 3MF, open it in Bambu Studio, check the paint is there
-- [ ] Print a small two-colour plate choosing slots in Print preview
+## 10. Optional and experimental
+- [ ] Speed modes; then M220, M221 and calibration, one at a time
+
+Record the firmware version and every result in `info.md`.
