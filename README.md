@@ -52,6 +52,9 @@ interruptions and guides the printer's own power-loss recovery.
 
 What is deliberately not done or not possible: [restrictions.md](restrictions.md).
 
+A self-contained demo of the interface with fake data (no server, no printer):
+`cd frontend && python3 demo/build.py`, then open `demo/dist/a1-studio-demo.html`.
+
 ## Keep it private
 
 Never port-forward A1 Studio or the printer to the internet. Traffic between your

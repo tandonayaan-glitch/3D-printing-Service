@@ -28,7 +28,7 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
 }
 
 export const Page = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className="mx-auto w-full max-w-[1900px] space-y-5">
+  <div className="mx-auto w-full space-y-5">
     <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
     {children}
   </div>
@@ -86,7 +86,7 @@ export function Progress({ percent }: { percent: number }) {
   );
 }
 
-export function CameraView() {
+export function CameraView({ fill = false }: { fill?: boolean }) {
   const { live } = useStore();
   const [on, setOn] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -95,11 +95,11 @@ export function CameraView() {
   const capability = live.status.capabilities.camera;
   if (live.status.connected && capability && !capability.available) return <Empty>{capability.reason}</Empty>;
   return (
-    <div>
-      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-xl border border-line bg-black">
+    <div className={fill ? 'flex h-full min-h-0 flex-col' : ''}>
+      <div className={`relative grid ${fill ? 'aspect-video xl:aspect-auto xl:min-h-0 xl:flex-1' : 'aspect-video'} place-items-center overflow-hidden rounded-xl border border-line bg-black`}>
         {on && !failed ? (
-          <img key={attempt} src={`/api/camera/stream?n=${attempt}`} alt="Printer camera"
-            className="h-full w-full object-contain" onError={() => setFailed(true)} />
+          <img key={attempt} src={(window as { __CAMERA__?: string }).__CAMERA__ ?? `/api/camera/stream?n=${attempt}`} alt="Printer camera"
+            className="absolute inset-0 h-full w-full object-contain" onError={() => setFailed(true)} />
         ) : (
           <span className="text-sm text-gray-300">{failed ? 'Camera stream unavailable' : 'Camera off'}</span>
         )}
@@ -119,14 +119,14 @@ export function CameraView() {
 export function Ring({ percent, label }: { percent: number; label: string }) {
   const clamped = Math.min(100, Math.max(0, percent));
   return (
-    <div className="relative grid h-40 w-40 shrink-0 place-items-center" role="img" aria-label={`${label} ${clamped}%`}>
+    <div className="relative grid h-32 w-32 shrink-0 place-items-center" role="img" aria-label={`${label} ${clamped}%`}>
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" strokeWidth="10" />
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round"
           strokeDasharray={`${(clamped / 100) * 326.7} 326.7`} className="transition-all duration-700" />
       </svg>
       <div className="absolute text-center">
-        <div className="text-3xl font-bold tabular-nums">{clamped}%</div>
+        <div className="text-2xl font-bold tabular-nums">{Math.floor(clamped)}%</div>
         <div className="label">{label}</div>
       </div>
     </div>

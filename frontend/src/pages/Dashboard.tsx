@@ -1,6 +1,6 @@
 import { Flame, Fan, Gauge, Thermometer, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { CameraView, Card, Page, PlateBanner, Progress, Ring, Stat } from '../components/ui';
+import { CameraView, Card, Page, PlateBanner, Ring, Stat } from '../components/ui';
 import { duration, value } from '../lib/format';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
@@ -40,7 +40,9 @@ export default function Dashboard() {
   const next = queue.data?.items.find((i) => i.id === queue.data?.next);
   const pending = queue.data?.items.filter((i) => i.state !== 'done') ?? [];
   return (
-    <Page title="Dashboard">
+    // On wide screens everything fits the window; smaller screens scroll.
+    <div className="flex w-full flex-col gap-4 xl:h-[calc(100dvh-7.25rem)] xl:min-h-[640px]">
+      <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
       <PlateBanner />
       {status && !status.connected && status.error && <div className="card !border-red-500 text-sm">{status.error}</div>}
       {t?.errors.map((e) => (
@@ -54,21 +56,27 @@ export default function Dashboard() {
         <Gadget icon={Fan} label="Part fan" reading={value(t?.part_fan, '%')} sub={`hotend fan ${value(t?.hotend_fan, '%')}`} fill={t?.part_fan ?? 0} tint="var(--series-3)" />
         <Gadget icon={Gauge} label="Speed" reading={value(t?.speed_percent, '%')} sub={t?.speed_name ?? 'mode not reported'} fill={((t?.speed_percent ?? 0) / 166) * 100} tint="#8b5cf6" />
       </div>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="space-y-5">
-          <Card title="Current print">
+      <div className="grid gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,0.8fr)]">
+        <div className="flex flex-col gap-4 xl:min-h-0 xl:overflow-auto">
+          <Card title="Current print" className="xl:shrink-0">
             {t?.busy ? (
-              <div className="flex flex-wrap items-center gap-6">
-                <Ring percent={t.progress ?? 0} label="Progress" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xl font-semibold">{t.job_name ?? 'Unnamed job'}</div>
-                  <div className="mb-4 text-sm text-accent">{t.stage ?? t.gcode_state}</div>
-                  <Progress percent={t.progress ?? 0} />
-                  <div className="mt-4 grid grid-cols-3 gap-3">
-                    <div className="tile"><Stat label="Layer" value={value(t.layer)} sub={`of ${t.total_layers ?? '—'}`} /></div>
-                    <div className="tile"><Stat label="Remaining" value={t.remaining_min === null ? '—' : duration(t.remaining_min * 60)} /></div>
-                    <div className="tile"><Stat label="Filament" value={t.trays.find((x) => x.id === t.active_tray)?.material ?? '—'} /></div>
+              <div className="space-y-3">
+                <div className="flex items-center gap-4">
+                  <Ring percent={t.progress ?? 0} label="Progress" />
+                  <div className="min-w-0 flex-1">
+                    <div className="break-words text-lg font-semibold leading-tight">{t.job_name?.replaceAll('_', ' ') ?? 'Unnamed job'}</div>
+                    <div className="text-sm text-accent">{t.stage ?? t.gcode_state}</div>
                   </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {([['Layer', `${value(t.layer)} / ${t.total_layers ?? '—'}`],
+                    ['Remaining', t.remaining_min === null ? '—' : duration(t.remaining_min * 60)],
+                    ['Filament', t.trays.find((x) => x.id === t.active_tray)?.material ?? '—']] as const).map(([label, reading]) => (
+                    <div key={label} className="tile !px-2 !py-2.5">
+                      <div className="label">{label}</div>
+                      <div className="whitespace-nowrap text-base font-semibold tabular-nums">{reading}</div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : (
@@ -82,10 +90,18 @@ export default function Dashboard() {
               </div>
             )}
           </Card>
-          <Card title="Camera"><CameraView /></Card>
+          <Card title="Printer">
+            <div className="grid grid-cols-2 gap-4">
+              <Stat label="Nozzle size" value={value(t?.nozzle_diameter, ' mm')} sub={t?.nozzle_type?.replace('_', ' ')} />
+              <Stat label="Light" value={t?.light_on === true ? 'On' : t?.light_on === false ? 'Off' : '—'} />
+              <Stat label="Wi-Fi" value={<span className="text-lg">{value(t?.wifi_signal)}</span>} />
+              <Stat label="Firmware" value={<span className="text-sm">{value(t?.firmware)}</span>} />
+            </div>
+          </Card>
         </div>
-        <div className="space-y-5">
-          <Card title="Queue" actions={<Link className="btn" to="/queue">Open</Link>}>
+        <Card title="Camera" className="flex flex-col xl:min-h-0 [&>div]:flex-1"><CameraView fill /></Card>
+        <div className="flex flex-col gap-4 xl:min-h-0">
+          <Card title="Queue" className="xl:min-h-0 xl:flex-1 xl:overflow-auto" actions={<Link className="btn" to="/queue">Open</Link>}>
             <Stat label="Status" value={queue.data?.paused ? 'Paused' : 'Running'} sub={queue.data?.reason ?? undefined} />
             <p className="mt-3 text-sm">Next: {next ? next.file_name : 'nothing queued'}</p>
             <ul className="mt-3 space-y-2">
@@ -97,16 +113,8 @@ export default function Dashboard() {
               ))}
             </ul>
           </Card>
-          <Card title="Printer">
-            <div className="grid grid-cols-2 gap-4">
-              <Stat label="Nozzle size" value={value(t?.nozzle_diameter, ' mm')} sub={t?.nozzle_type?.replace('_', ' ')} />
-              <Stat label="Light" value={t?.light_on === true ? 'On' : t?.light_on === false ? 'Off' : '—'} />
-              <Stat label="Wi-Fi" value={<span className="text-lg">{value(t?.wifi_signal)}</span>} />
-              <Stat label="Firmware" value={<span className="text-sm">{value(t?.firmware)}</span>} />
-            </div>
-          </Card>
         </div>
       </div>
-    </Page>
+    </div>
   );
 }

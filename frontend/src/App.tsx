@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, Box, Cable, Gauge, History as HistoryIcon, LayoutDashboard, Library as LibraryIcon, ListOrdered, LogOut,
+  Activity, BarChart3, Box, Cable, Gauge, History as HistoryIcon, LayoutDashboard, Library as LibraryIcon, Maximize, ListOrdered, LogOut,
   Menu, Move3d, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, SunMoon, Terminal, Upload as UploadIcon, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
@@ -48,9 +48,10 @@ interface AuthState {
 export function toggleTheme() {
   const dark = !document.documentElement.classList.contains('dark');
   document.documentElement.classList.toggle('dark', dark);
-  localStorage.setItem('theme', dark ? 'dark' : 'light');
+  try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch { /* not persisted */ }
 }
-const storedTheme = localStorage.getItem('theme');
+let storedTheme: string | null = null;
+try { storedTheme = localStorage.getItem('theme'); } catch { /* use the system preference */ }
 document.documentElement.classList.toggle('dark',
   storedTheme ? storedTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
 
@@ -183,9 +184,15 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
             </span>
           )}
           {live.transfer && <span className="chip">Uploading {Math.round((100 * live.transfer.sent) / live.transfer.total)}%</span>}
-          {status?.telemetry.busy && (
-            <button className="btn-danger ml-auto" onClick={() => act('/control/stop', {}, { success: 'Stop sent' })}>Stop print</button>
-          )}
+          <div className="ml-auto flex gap-2">
+            {status?.telemetry.busy && (
+              <button className="btn-danger" onClick={() => act('/control/stop', {}, { success: 'Stop sent' })}>Stop print</button>
+            )}
+            <button className="btn !px-2.5" aria-label="Full screen" title="Full screen"
+              onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>
+              <Maximize size={16} />
+            </button>
+          </div>
         </header>
         <main className="p-4 sm:p-6">
           {status?.connected && status.telemetry.developer_mode === false && (
