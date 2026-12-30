@@ -1,5 +1,6 @@
 import { Flame, Fan, Gauge, Thermometer, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Spool } from '../studio/Spool';
 import { CameraView, Card, Page, PlateBanner, Ring, Stat } from '../components/ui';
 import { duration, value } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -80,7 +81,7 @@ export default function Dashboard() {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center gap-6">
+              <div className="flex items-center gap-4">
                 <Ring percent={0} label="Idle" />
                 <div>
                   <div className="text-lg font-semibold">{status?.connected ? 'Ready when you are' : 'Not connected'}</div>
@@ -90,7 +91,7 @@ export default function Dashboard() {
               </div>
             )}
           </Card>
-          <Card title="Printer">
+          <Card title="Printer" className="xl:shrink-0">
             <div className="grid grid-cols-2 gap-4">
               <Stat label="Nozzle size" value={value(t?.nozzle_diameter, ' mm')} sub={t?.nozzle_type?.replace('_', ' ')} />
               <Stat label="Light" value={t?.light_on === true ? 'On' : t?.light_on === false ? 'Off' : '—'} />
@@ -112,6 +113,17 @@ export default function Dashboard() {
                 </li>
               ))}
             </ul>
+          </Card>
+          <Card title="Filament" className="xl:shrink-0" actions={<Link className="btn" to="/colour">Colours</Link>}>
+            <div className="flex flex-wrap justify-around gap-2">
+              {t?.trays.map((tray) => (
+                <div key={tray.id} className="text-center">
+                  <Spool color={tray.color} size={48} />
+                  <div className="text-[11px] text-muted">{tray.id === 254 ? 'Ext' : tray.id + 1} · {tray.material ?? '—'}</div>
+                </div>
+              ))}
+              {!t?.trays.length && <span className="text-sm text-muted">Nothing reported.</span>}
+            </div>
           </Card>
         </div>
       </div>

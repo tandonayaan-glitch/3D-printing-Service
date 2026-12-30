@@ -111,6 +111,19 @@ def extrude(distance: float, feed: int) -> dict:
     return gcode(f"M83\nG1 E{_fmt(distance)} F{feed}")
 
 
+def filament_setting(tray_id: int, info_idx: str, material: str, rgb: str, t_min: int, t_max: int) -> dict:
+    """Describe what is in a slot. tray_id 254 is the external spool. Layout as Bambu Studio sends it."""
+    if tray_id == 254:
+        ams_id, slot, tray = 255, 0, 254
+    else:
+        ams_id, slot, tray = tray_id // 4, tray_id % 4, tray_id % 4
+    return _msg(
+        "print", "ams_filament_setting", ams_id=ams_id, slot_id=slot, tray_id=tray,
+        tray_info_idx=info_idx, setting_id="", tray_color=f"{rgb.upper()}FF",
+        nozzle_temp_min=t_min, nozzle_temp_max=t_max, tray_type=material,
+    )
+
+
 def change_filament(load: bool, tray_id: int, temperature: int) -> dict:
     """tray_id 254 is the external spool, 0-15 are AMS lite / AMS slots."""
     if not load:

@@ -32,6 +32,7 @@ _PRINT_COMMANDS = {
     "pause": "print_control", "resume": "print_control", "stop": "print_control",
     "clean_print_error": "print_control", "skip_objects": "print_control",
     "print_speed": "speed_control", "ams_change_filament": "filament_change",
+    "ams_filament_setting": "filament_change",
     "calibration": "calibration", "project_file": "print_start", "print_option": "print_options",
 }
 

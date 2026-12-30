@@ -59,4 +59,6 @@ def check_plate(db: Database, plate: dict, telemetry: dict, options: dict) -> tu
             warnings.append(
                 f"File expects {filament['material']} but {tray['label']} holds {tray['material']}"
             )
+    if use_ams and any((f["material"] or "").upper().startswith("TPU") for f in used):
+        warnings.append("Bambu advises against soft TPU in the AMS lite; use the external spool")
     return errors, list(dict.fromkeys(warnings))

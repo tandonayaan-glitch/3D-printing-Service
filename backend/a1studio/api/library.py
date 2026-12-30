@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 
+from .. import toolpath
 from .deps import Body, require_auth, services
 
 router = APIRouter(prefix="/api", tags=["library"], dependencies=[Depends(require_auth)])
@@ -127,6 +128,14 @@ def thumbnail(file_id: int, plate: int, request: Request):
     if not path.is_file():
         raise HTTPException(404, "No thumbnail")
     return FileResponse(path, media_type="image/png")
+
+
+@router.get("/files/{file_id}/plates/{plate}/toolpath")
+def plate_toolpath(file_id: int, plate: int, request: Request):
+    library = services(request).library
+    record = library.get(file_id)
+    meta = library.plate(record, plate)
+    return toolpath.extract(library.path_of(record), meta["gcode"])
 
 
 @router.post("/folders")

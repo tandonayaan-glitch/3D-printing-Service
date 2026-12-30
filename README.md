@@ -43,6 +43,10 @@ exact moves and homing; extrude, retract, load, unload; sliced `.gcode.3mf`
 library with previews; print queue with repeat counts and infinite repeat;
 history, analytics, maintenance reminders; a guarded G-code console.
 
+**Colour Studio:** set the colour and material of each AMS lite slot; preview a
+sliced plate in 3D and choose which spool prints each colour; paint an STL or
+3MF model and save it for slicing in Bambu Studio.
+
 Every copy waits for you to confirm the build plate is clear.
 
 It can reach the printer directly or through a small **gateway** on a Raspberry

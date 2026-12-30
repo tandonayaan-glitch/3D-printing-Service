@@ -3,6 +3,7 @@ import { Card, Empty, Page, PlateBanner, Unavailable, useCan } from '../componen
 import { api } from '../lib/api';
 import { duration, value, when } from '../lib/format';
 import { useStore } from '../lib/store';
+import { matchSlots } from '../studio/match';
 import { useData } from '../lib/useData';
 import type { LibraryFile, Plate } from '../lib/types';
 
@@ -12,10 +13,13 @@ function PlateCard({ file, plate }: { file: LibraryFile; plate: Plate }) {
   const { live, act } = useStore();
   const t = live.status?.telemetry;
   const [options, setOptions] = useState({ bed_levelling: true, flow_cali: false, vibration_cali: false, timelapse: false, use_ams: false, accept_warnings: false });
-  const [mapping, setMapping] = useState<Record<number, number>>({});
+  const [chosenMapping, setMapping] = useState<Record<number, number>>({});
+  const amsSlots = t?.trays.filter((x) => x.id !== 254) ?? [];
+  // Start from the slot with the same material and closest colour.
+  const mapping: Record<number, number> = { ...matchSlots(plate.filaments, amsSlots), ...chosenMapping };
   const [copies, setCopies] = useState('1');
   const [forever, setForever] = useState(false);
-  const slots = t?.trays.filter((x) => x.id !== 254) ?? [];
+  const slots = amsSlots;
   const highest = Math.max(1, ...plate.filaments.map((f) => f.id));
   const payload = () => ({
     ...options,

@@ -27,7 +27,7 @@ export interface Live {
 }
 export interface Plate {
   index: number; print_seconds: number | null; weight_g: number | null; layers: number | null;
-  layer_height: number | null; nozzle_diameter: number | null; bed_type: string | null;
+  layer_height: number | null; nozzle_diameter: number | null; bed_type: string | null; max_z?: number | null;
   printer_model: string | null; thumbnail: string | null; warnings: string[]; errors: string[];
   objects: { id: number; name: string }[];
   filaments: { id: number; material: string | null; color: string | null; used_g: number | null }[];

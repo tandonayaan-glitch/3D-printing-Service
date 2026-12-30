@@ -141,6 +141,22 @@ waits and reports. Reboot detection is inferred (printer idle although a print
 was tracked). Sources: [forum: continue after power off](https://forum.bambulab.com/t/continue-printing-after-power-off/123516),
 [forum: resume failed](https://forum.bambulab.com/t/resume-failed-after-power-outage/180920).
 
+## AMS lite and colour
+
+| Fact | Source |
+|---|---|
+| A1 takes one AMS lite: 4 colours | [Bambu wiki](https://wiki.bambulab.com/en/ams-lite/manual/faq) |
+| Soft TPU (95A and lower) is advised against in AMS lite; CF/GF need a hardened nozzle | wiki |
+| Backup filament (auto refill) is set on the printer screen | [A1 FAQ](https://wiki.bambulab.com/en/a1/manual/faq) |
+| `ams_filament_setting` sets slot material and colour (`RRGGBBAA`); external spool is `ams_id` 255, `tray_id` 254 | BambuStudio `DeviceManager.cpp` |
+| Generic preset ids (PLA `GFL99`, PETG `GFG99`, TPU `GFU99` ...) | ha-bambulab `filaments.json` |
+| Per-triangle paint is the 3MF triangle attribute `paint_color`; filament 1-16 = `4, 8, 0C, 1C ... DC`; read for any 3MF | BambuStudio `Model.cpp`, `bbs_3mf.cpp` |
+
+Recolouring a sliced file can only change **which spool feeds each filament**
+(`ams_mapping`). Painting areas needs slicing again, so the paint tool writes a
+painted 3MF for Bambu Studio. That export has been re-opened by A1 Studio but
+**not yet opened in Bambu Studio**.
+
 ## Bed clearing (future)
 
 The A1 cannot clear its plate by itself. Third-party swap systems exist for the

@@ -44,3 +44,13 @@ Each was skipped or limited as described; everything else was built.
 | Restart a print from a saved percentage or layer | Unsafe: position, extrusion and state are lost | Never done |
 | Camera-drop detection as an interruption | It says nothing about the print | Ignored deliberately |
 | Recovery for prints while a gateway is offline | Nothing can observe the printer then | Reconciled when it returns |
+
+## Colour
+
+| Requested | Why not | What exists instead |
+|---|---|---|
+| Paint directly onto a sliced file, or slice inside A1 Studio | Needs a slicer; editing sliced G-code is unsafe | Paint the model, save a 3MF, slice in Bambu Studio |
+| Change colours to anything by software alone | Colour comes from the filament on the spool | Map each filament to a slot; preview any colour |
+| More than 4 colours in one print | The A1 takes one AMS lite | Palette warns above 4 |
+| Texture or image painting, stickers, text on the model | Not built | Brush, smart fill, stripes, full fill |
+| Switch on AMS backup spools from the app | Command not verified for A1 | Use the printer's screen |

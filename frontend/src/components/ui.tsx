@@ -22,7 +22,7 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
     <div className="min-w-0">
       <div className="label">{label}</div>
       <div className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
-      {sub && <div className="truncate text-xs text-muted">{sub}</div>}
+      {sub && <div className="break-words text-xs text-muted">{sub}</div>}
     </div>
   );
 }
@@ -122,7 +122,7 @@ export function Ring({ percent, label }: { percent: number; label: string }) {
     <div className="relative grid h-32 w-32 shrink-0 place-items-center" role="img" aria-label={`${label} ${clamped}%`}>
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
         <circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" strokeWidth="10" />
-        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round"
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" opacity={clamped ? 1 : 0} strokeWidth="10" strokeLinecap="round"
           strokeDasharray={`${(clamped / 100) * 326.7} 326.7`} className="transition-all duration-700" />
       </svg>
       <div className="absolute text-center">

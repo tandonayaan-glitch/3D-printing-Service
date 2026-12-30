@@ -10,7 +10,9 @@ const t = {
   bed_temp: 60, bed_target: 60, part_fan: 100, hotend_fan: 100, speed_level: 2, speed_name: 'Standard', speed_percent: 100,
   light_on: true, nozzle_diameter: 0.4, nozzle_type: 'stainless_steel', sdcard: true, wifi_signal: '-48dBm',
   homed: { x: true, y: true, z: true }, developer_mode: true, active_tray: 254, skipped_objects: [] as number[], errors: [] as never[],
-  trays: [{ id: 254, label: 'External spool', material: 'PLA', name: null, color: '#2BA84A', nozzle_min: 190, nozzle_max: 240 }],
+  trays: [...([['PLA', '#E63946'], ['PLA', '#1D4ED8'], ['PLA', '#FFD60A'], ['PETG', '#F8FAFC']] as const).map(([material, color], id) => (
+    { id, label: `AMS 1 slot ${id + 1}`, material: material as string, name: null, color: color as string, nozzle_min: 190, nozzle_max: 240 })),
+  { id: 254, label: 'External spool', material: 'PLA', name: null, color: '#2BA84A', nozzle_min: 190, nozzle_max: 240 }],
 };
 let plateClear = false;
 let queuePaused = false;
@@ -19,8 +21,20 @@ const history: { id: number; ts: number; action: string; status: string }[] = []
 const plate = (name: string, seconds: number, grams: number) => ({
   index: 1, print_seconds: seconds, weight_g: grams, layers: 200, layer_height: 0.2, nozzle_diameter: 0.4, bed_type: 'Textured PEI Plate',
   printer_model: 'Bambu Lab A1', thumbnail: null, warnings: [], errors: [], objects: [{ id: 1, name }],
-  filaments: [{ id: 1, material: 'PLA', color: '#2BA84A', used_g: grams }],
+  filaments: [{ id: 1, material: 'PLA', color: '#E63946', used_g: grams * 0.7 }, { id: 2, material: 'PLA', color: '#1D4ED8', used_g: grams * 0.3 }], max_z: 30,
 });
+const toolpath = () => {
+  const tools: Record<string, number[]> = { '0': [], '1': [] };
+  for (let layer = 1; layer <= 120; layer++) {
+    [32 + 6 * Math.sin(layer / 22), 18 + 4 * Math.cos(layer / 15)].forEach((r, tool) => {
+      for (let a = 0; a < 40; a++) {
+        const at = (k: number) => [128 + r * Math.cos((k / 40) * 6.2832), 128 + r * Math.sin((k / 40) * 6.2832), layer * 0.25];
+        tools[tool].push(...at(a), ...at(a + 1));
+      }
+    });
+  }
+  return { tools, layers: 120, layer_step: 1, segments: 9600 };
+};
 const file = (id: number, name: string, seconds: number, grams: number, ok: number) => ({
   id, name: `${name}.gcode.3mf`, size: 2_400_000, folder_id: null, uploaded_at: now() - id * 86400, meta: { plates: [plate(name, seconds, grams)] },
   printed_ok: ok, printed_failed: id === 3 ? 1 : 0, print_count: ok, simulated_ok: 0, simulated_failed: 0,
@@ -42,7 +56,9 @@ const temps = () => Array.from({ length: 120 }, (_, i) => {
 
 function get(path: string): unknown {
   const route = path.split('?')[0];
+  if (route.endsWith('/toolpath')) return toolpath();
   const table: Record<string, () => unknown> = {
+    '/filament/materials': () => ['PLA', 'PLA-CF', 'PETG', 'TPU', 'ABS', 'ASA', 'PC', 'PA', 'PVA'].map((name) => ({ name, nozzle_min: 190, nozzle_max: 260 })),
     '/auth/state': () => ({ configured: true, authenticated: true, username: 'demo', csrf: 'demo', needs_setup_token: false }),
     '/queue': () => ({ paused: queuePaused, reason: queuePaused ? 'Paused by you' : null, plate_clear: plateClear, items: queue, active: 1, next: 1,
       remaining_seconds: 42600, remaining_grams: 234, has_unlimited: true, estimate_incomplete: false }),
@@ -71,6 +87,7 @@ function post(path: string, body: Record<string, unknown>): boolean {
   if (path === '/control/bed') t.bed_target = t.bed_temp = Number(body.value);
   else if (path === '/control/nozzle') t.nozzle_target = t.nozzle_temp = Number(body.value);
   else if (path === '/control/fan') t.part_fan = Number(body.value);
+  else if (path === '/filament/slot') { const tray = t.trays.find((x) => x.id === body.tray_id); if (tray) Object.assign(tray, { material: String(body.material), color: String(body.color) }); }
   else if (path === '/control/light') t.light_on = Boolean(body.on);
   else if (path === '/control/speed-level') {
     t.speed_level = Number(body.level);

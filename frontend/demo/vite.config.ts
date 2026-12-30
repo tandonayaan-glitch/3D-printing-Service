@@ -6,5 +6,6 @@ export default defineConfig({
   root: __dirname,
   base: './',
   plugins: [react(), tailwindcss()],
-  build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 100_000_000, modulePreload: false },
+  build: { outDir: 'dist', emptyOutDir: true, assetsInlineLimit: 100_000_000, modulePreload: false,
+    rolldownOptions: { output: { codeSplitting: false } } },
 });

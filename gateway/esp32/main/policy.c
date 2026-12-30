@@ -92,7 +92,7 @@ const char *policy_check(const cJSON *payload)
 {
     static const char *const print_commands[] = {
         "pause", "resume", "stop", "clean_print_error", "print_speed", "skip_objects",
-        "ams_change_filament", "calibration", "print_option", NULL};
+        "ams_change_filament", "ams_filament_setting", "calibration", "print_option", NULL};
 
     if (!cJSON_IsObject(payload) || cJSON_GetArraySize(payload) != 1) return "malformed request";
     const cJSON *body = payload->child;

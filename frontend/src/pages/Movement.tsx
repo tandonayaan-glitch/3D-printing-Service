@@ -95,10 +95,10 @@ export default function Movement() {
                 jog(a, d);
               }}>
                 <span className="w-4 font-semibold">{a.toUpperCase()}</span>
-                <input className="field w-32 text-right" inputMode="decimal" placeholder="+10.50" aria-label={`${a} distance`}
+                <input className="field w-0 min-w-0 flex-1 text-right" inputMode="decimal" placeholder="+10.50" aria-label={`${a} distance`}
                   value={relative[a]} onChange={(e) => setRelative({ ...relative, [a]: e.target.value })} />
-                <span className="text-sm text-muted">mm (0.05–50)</span>
-                <button className="btn ml-auto" disabled={blocked}>Move</button>
+                <span className="whitespace-nowrap text-sm text-muted">mm <span className="hidden 2xl:inline">(0.05–50)</span></span>
+                <button className="btn" disabled={blocked}>Move</button>
               </form>
             ))}
           </Card>

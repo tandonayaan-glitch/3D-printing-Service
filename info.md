@@ -38,6 +38,9 @@ Skipped or limited items are listed in restrictions.md.
 | ESP32-S3 firmware | IMPLEMENTED; compiles with IDF 5.4; allowlist host-tested; NEVER run |
 | SSDP printer discovery | IMPLEMENTED, unverified |
 | Smart Recovery | TESTED IN SIMULATION |
+| AMS lite slot colour/material | TESTED IN SIMULATION |
+| Colour Studio: 3D toolpath preview, slot mapping | TESTED IN SIMULATION (synthetic G-code) |
+| Paint tool, painted 3MF export | TESTED in browser; never opened in Bambu Studio |
 | Docker Compose, gateway self-update, OTA | NOT STARTED (see restrictions.md) |
 | Frontend automated tests | NOT STARTED (manual Playwright walkthroughs passed) |
 
@@ -79,6 +82,11 @@ recovery_sessions, recovery_events.
 `/api/plate/clear`, `/api/history`, `/api/events`, `/api/temperatures`,
 `/api/analytics`, `/api/nozzles|spools|maintenance|presets`, `/api/ws`,
 `/api/recovery*`, `/api/gateways*`; gateways use `/api/gateway/v1/*` with tokens.
+
+**Colour:** `GET /api/filament/materials`, `POST /api/filament/slot`,
+`GET /api/files/{id}/plates/{n}/toolpath` (`toolpath.py`). UI in
+`frontend/src/studio/`; three.js is lazy-loaded. Next: open an exported painted
+3MF in Bambu Studio; confirm `ams_filament_setting` on a real A1.
 Refusals are HTTP 409 with `detail.code` `refused` or `confirm`; the client
 resends with `confirm: true` after the user agrees.
 

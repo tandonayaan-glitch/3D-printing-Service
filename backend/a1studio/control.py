@@ -14,6 +14,7 @@ from . import gcode_safety
 from .db import Database
 from .errors import NeedsConfirmation, Refused
 from .printer import commands, model
+from .printer.filaments import MATERIALS
 from .printer.manager import CommandResult, PrinterManager
 
 JOG_MIN, JOG_MAX = 0.05, 50.0
@@ -350,6 +351,25 @@ class ControlService:
         return self._send(
             "Load filament" if load else "Unload filament",
             commands.change_filament(load, tray_id, temperature),
+        )
+
+    def set_slot(self, tray_id: int, material: str, color: str) -> dict:
+        """Record a spool's material and colour on the printer. Moves nothing."""
+        telemetry = self._telemetry()
+        self._require_free()
+        if telemetry["gcode_state"] not in IDLE_STATES | {"PAUSE"}:
+            raise Refused("Slot settings cannot be changed during a print")
+        if tray_id not in {t["id"] for t in telemetry["trays"]}:
+            raise Refused("That filament slot is not reported by the printer")
+        if material not in MATERIALS:
+            raise Refused(f"Choose one of: {', '.join(MATERIALS)}")
+        color = color.lstrip("#")
+        if len(color) != 6 or any(c not in "0123456789abcdefABCDEF" for c in color):
+            raise Refused("Colours are six hex digits, such as #FF8800")
+        info_idx, low, high = MATERIALS[material]
+        return self._send(
+            f"Slot {'external' if tray_id == 254 else tray_id + 1}: {material} #{color.upper()}",
+            commands.filament_setting(tray_id, info_idx, material, color, low, high),
         )
 
     # -- calibration and options --------------------------------------------

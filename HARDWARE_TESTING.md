@@ -53,3 +53,9 @@ Record firmware version and results in `info.md`.
 - [ ] Power loss (only if you choose to, on a throwaway part): note what the
       printer screen offers and what A1 Studio's Recovery history shows
 - [ ] Pause from the printer screen: note the stage and any code shown
+
+## 9. Colour (with AMS lite)
+- [ ] Colour Studio shows the four spools as the printer screen does
+- [ ] Change one slot's colour; the printer screen updates
+- [ ] Save a painted 3MF, open it in Bambu Studio, check the paint is there
+- [ ] Print a small two-colour plate choosing slots in Print preview

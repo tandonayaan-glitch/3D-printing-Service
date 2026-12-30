@@ -94,7 +94,12 @@ class SimulatedPrinter:
             "sdcard": True, "wifi_signal": "-45dBm", "subtask_name": "", "gcode_file": "",
             "print_error": 0, "hms": [], "s_obj": [], "fun": "3EC18FFF9CFF",
             "lights_report": [{"node": "chamber_light", "mode": "on"}],
-            "ams": {"ams": [], "tray_now": "254"},
+            "ams": {"ams": [{"id": "0", "tray": [
+                {"id": str(i), "tray_type": material, "tray_color": color,
+                 "nozzle_temp_min": "190", "nozzle_temp_max": "240"}
+                for i, (material, color) in enumerate((("PLA", "E63946FF"), ("PLA", "1D4ED8FF"),
+                                                       ("PLA", "FFD60AFF"), ("PETG", "F8FAFCFF")))
+            ]}], "tray_now": "254"},
             "vt_tray": {"id": "254", "tray_type": "PLA", "tray_color": "2BA84AFF",
                         "nozzle_temp_min": "190", "nozzle_temp_max": "240"},
         }
@@ -173,6 +178,13 @@ class SimulatedPrinter:
             data["s_obj"] = sorted(set(data["s_obj"]) | set(body["obj_list"]))
         elif command == "clean_print_error":
             data.update(print_error=0, hms=[])
+        elif command == "ams_filament_setting":
+            if body["ams_id"] == 255:
+                tray = data["vt_tray"]
+            else:
+                tray = data["ams"]["ams"][body["ams_id"]]["tray"][body["slot_id"]]
+            tray.update(tray_type=body["tray_type"], tray_color=body["tray_color"],
+                        nozzle_temp_min=str(body["nozzle_temp_min"]), nozzle_temp_max=str(body["nozzle_temp_max"]))
         elif command == "ams_change_filament":
             data["ams"]["tray_now"] = str(body["target"])
         elif command == "project_file":

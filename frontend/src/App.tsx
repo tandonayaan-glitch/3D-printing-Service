@@ -1,12 +1,15 @@
 import {
   Activity, BarChart3, Box, Cable, Gauge, History as HistoryIcon, LayoutDashboard, Library as LibraryIcon, Maximize, ListOrdered, LogOut,
-  Menu, Move3d, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, SunMoon, Terminal, Upload as UploadIcon, Wrench, type LucideIcon,
+  Menu, Move3d, Palette, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, SunMoon, Terminal, Upload as UploadIcon, Wrench, type LucideIcon,
 } from 'lucide-react';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { AccentPicker } from './components/Accent';
 import { api, setCsrf, setUnauthorizedHandler } from './lib/api';
 import { StoreProvider, useStore } from './lib/store';
 import { Analytics, History } from './pages/Records';
+// The 3D tools are large, so they load only when opened.
+const ColorStudio = lazy(() => import('./pages/ColorStudio'));
 import Connectivity from './pages/Connectivity';
 import Console from './pages/Console';
 import Control from './pages/Control';
@@ -22,7 +25,7 @@ import Settings from './pages/Settings';
 
 const PAGES = [
   ['/', 'Dashboard', Dashboard], ['/control', 'Printer Control', Control], ['/movement', 'XYZ Movement', Movement],
-  ['/upload', 'Prepare / Upload', Upload], ['/queue', 'Print Queue', Queue], ['/library', 'Library', Library],
+  ['/colour', 'Colour Studio', ColorStudio], ['/upload', 'Prepare / Upload', Upload], ['/queue', 'Print Queue', Queue], ['/library', 'Library', Library],
   ['/nozzles', 'Nozzle Management', Nozzles], ['/filament', 'Extruder & Filament', Filament],
   ['/monitoring', 'Monitoring', Monitoring], ['/recovery', 'Smart Recovery', Recovery], ['/history', 'Print History', History],
   ['/analytics', 'Analytics', Analytics], ['/console', 'Advanced Console', Console], ['/connectivity', 'Printer Connectivity', Connectivity], ['/settings', 'Settings', Settings],
@@ -31,11 +34,12 @@ const PAGES = [
 const ICONS: Record<string, LucideIcon> = {
   '/': LayoutDashboard, '/control': SlidersHorizontal, '/movement': Move3d, '/upload': UploadIcon, '/queue': ListOrdered,
   '/library': LibraryIcon, '/nozzles': Wrench, '/filament': Box, '/monitoring': Activity, '/recovery': ShieldCheck,
-  '/history': HistoryIcon, '/analytics': BarChart3, '/console': Terminal, '/connectivity': Cable, '/settings': SettingsIcon,
+  '/history': HistoryIcon, '/colour': Palette, '/analytics': BarChart3, '/console': Terminal, '/connectivity': Cable, '/settings': SettingsIcon,
 };
+const TINTS: Record<string, string> = { Control: '#10b981', Printing: '#8b5cf6', Insights: '#3b82f6', System: '#f59e0b' };
 const GROUPS: [string, string[]][] = [
   ['Control', ['/', '/control', '/movement', '/filament', '/nozzles']],
-  ['Printing', ['/upload', '/queue', '/library']],
+  ['Printing', ['/colour', '/upload', '/queue', '/library']],
   ['Insights', ['/monitoring', '/recovery', '/history', '/analytics']],
   ['System', ['/connectivity', '/console', '/settings']],
 ];
@@ -152,14 +156,15 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
                 return (
                   <NavLink key={path} to={path} end className={({ isActive }) =>
                     `flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-accent/15 font-semibold text-accent' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
-                    <Icon size={18} aria-hidden />{label}
+                    <Icon size={18} aria-hidden style={{ color: TINTS[group] }} />{label}
                   </NavLink>
                 );
               })}
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-2 border-t border-line p-3">
+        <div className="border-t border-line px-3 pt-3"><AccentPicker /></div>
+        <div className="flex items-center gap-2 p-3">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-accent/15 text-sm font-bold uppercase text-accent">{username[0]}</span>
           <span className="min-w-0 flex-1 truncate text-sm"><span className="sr-only">Signed in as </span>{username}</span>
           <button className="btn !px-2.5" onClick={toggleTheme} aria-label="Theme" title="Light / dark"><SunMoon size={16} /></button>
@@ -172,13 +177,13 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
           <button className="btn !px-2.5 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} /></button>
           <span className="chip !py-1.5"><i className={`h-2 w-2 rounded-full ${dot} ${status?.connected ? 'animate-pulse' : ''}`} />{text}</span>
           {status?.configured && (
-            <NavLink to="/connectivity" className="chip !py-1.5 hover:border-accent">
+            <NavLink to="/connectivity" className="chip !hidden !py-1.5 hover:border-accent sm:!inline-flex">
               <Cable size={13} aria-hidden />Via {status.via.name}{status.via.type === 'gateway' && (status.via.online ? '' : ' (offline)')}
             </NavLink>
           )}
-          {status?.simulated && <span className="chip !border-amber-500/60 !py-1.5 text-amber-600 dark:text-amber-400">SIMULATION — no real printer</span>}
+          {status?.simulated && <span className="chip !border-amber-500/60 !py-1.5 text-amber-600 dark:text-amber-400">SIMULATION<span className="hidden sm:inline"> — no real printer</span></span>}
           {status?.connected && (
-            <span className="chip !py-1.5 tabular-nums">
+            <span className="chip !hidden !py-1.5 tabular-nums md:!inline-flex">
               <Gauge size={13} aria-hidden />Nozzle {status.telemetry.nozzle_temp ?? '—'}° · Bed {status.telemetry.bed_temp ?? '—'}°
               {status.telemetry.busy && ` · ${status.telemetry.progress ?? 0}%`}
             </span>
@@ -200,10 +205,12 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
               Developer Mode is off, so the printer will reject control commands. Enable LAN Only Mode, then Developer Mode, on the printer.
             </div>
           )}
+          <Suspense fallback={<p className="p-8 text-center text-muted">Loading…</p>}>
           <Routes>
             {PAGES.map(([path, , Component]) => <Route key={path} path={path} element={<Component />} />)}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </main>
       </div>
     </div>

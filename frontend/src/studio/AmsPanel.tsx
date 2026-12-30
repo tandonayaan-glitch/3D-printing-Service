@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { Card, Empty, Unavailable, useCan } from '../components/ui';
+import { useStore } from '../lib/store';
+import type { Tray } from '../lib/types';
+import { useData } from '../lib/useData';
+import { colourName } from './palette';
+import { Spool } from './Spool';
+import { Swatches } from './Swatches';
+
+interface Material { name: string; nozzle_min: number; nozzle_max: number }
+
+export default function AmsPanel() {
+  const { live, act } = useStore();
+  const can = useCan();
+  const materials = useData<Material[]>('/filament/materials');
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState({ material: 'PLA', color: '#2BA84A' });
+  const t = live.status?.telemetry;
+  const trays = t?.trays ?? [];
+  const busy = t?.gcode_state === 'RUNNING' || t?.gcode_state === 'PREPARE';
+
+  const edit = (tray: Tray) => {
+    setEditing(tray.id);
+    setDraft({ material: tray.material && materials.data?.some((m) => m.name === tray.material) ? tray.material : 'PLA', color: tray.color ?? '#2BA84A' });
+  };
+  const chosen = trays.find((x) => x.id === editing);
+  const temperature = materials.data?.find((m) => m.name === draft.material);
+
+  return (
+    <div className="space-y-5">
+      <Unavailable names={['filament_change']} />
+      {busy && <p className="tile text-sm text-amber-600 dark:text-amber-400">Slot colours and loading are locked while a print is running.</p>}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+        {trays.map((tray) => (
+          <div key={tray.id} className={`card flex flex-col items-center gap-2 text-center ${editing === tray.id ? '!border-accent' : ''}`}>
+            <div className="label">{tray.id === 254 ? 'External spool' : `AMS slot ${(tray.id % 4) + 1}`}</div>
+            <Spool color={tray.color} />
+            <div className="font-semibold">{tray.material ?? 'Not set'}</div>
+            <div className="text-xs text-muted">{tray.color ? colourName(tray.color) : 'no colour'}{t?.active_tray === tray.id && ' · loaded'}</div>
+            <button className="btn-primary w-full" disabled={!can('filament_change') || busy} onClick={() => edit(tray)}>Set colour</button>
+            <button className="btn w-full" disabled={!can('filament_change') || busy} onClick={() => act('/filament/change', { load: true, tray_id: tray.id, temperature: Math.round(((tray.nozzle_min ?? 190) + (tray.nozzle_max ?? 240)) / 2) }, { success: 'Loading on printer', idempotent: true })}>Load</button>
+          </div>
+        ))}
+      </div>
+      {!trays.length && <Empty>The printer has not reported any spools yet.</Empty>}
+      {chosen && (
+        <Card title={`What is in ${chosen.id === 254 ? 'the external spool' : `AMS slot ${(chosen.id % 4) + 1}`}?`}>
+          <div className="grid gap-5 md:grid-cols-[auto_minmax(0,28rem)]">
+            <div className="flex flex-col items-center gap-2"><Spool color={draft.color} size={140} /><div className="font-semibold">{colourName(draft.color)}</div></div>
+            <div>
+              <label className="mb-3 block text-sm">Material
+                <select className="field ml-2" value={draft.material} onChange={(e) => setDraft({ ...draft, material: e.target.value })}>
+                  {materials.data?.map((m) => <option key={m.name}>{m.name}</option>)}
+                </select>
+                {temperature && <span className="ml-2 text-muted">{temperature.nozzle_min}–{temperature.nozzle_max} °C</span>}
+              </label>
+              <Swatches value={draft.color} onChange={(color) => setDraft({ ...draft, color })} />
+              {draft.material === 'TPU' && chosen.id !== 254 && <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">Bambu advises against soft TPU in the AMS lite.</p>}
+              {draft.material.endsWith('-CF') && <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">Fibre filaments need a hardened steel nozzle.</p>}
+              <div className="mt-4 flex gap-2">
+                <button className="btn-primary" onClick={async () => { if (await act('/filament/slot', { tray_id: chosen.id, ...draft }, { success: 'Saved to printer', idempotent: true })) setEditing(null); }}>Save to printer</button>
+                <button className="btn" onClick={() => setEditing(null)}>Cancel</button>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+      <Card title="How colour printing works on the A1">
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+          <li>One AMS lite gives 4 colours. The A1 cannot take a second unit.</li>
+          <li>Setting a colour here tells the printer what you loaded; it does not move anything.</li>
+          <li>Colour changes purge filament into the waste chute: more changes mean more time and waste.</li>
+          <li>Backup spools (auto refill) are switched on from the printer's screen.</li>
+        </ul>
+      </Card>
+    </div>
+  );
+}

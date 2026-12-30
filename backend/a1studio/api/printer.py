@@ -14,6 +14,7 @@ from starlette.background import BackgroundTask
 
 from .. import gcode_safety
 from ..errors import Refused
+from ..printer.filaments import MATERIALS
 from .deps import COOKIE, Body, require_auth, services
 
 router = APIRouter(prefix="/api", tags=["printer"], dependencies=[Depends(require_auth)])
@@ -78,6 +79,12 @@ class FilamentChange(Confirmable):
     load: bool
     tray_id: int = 254
     temperature: int
+
+
+class Slot(Confirmable):
+    tray_id: int
+    material: str
+    color: str
 
 
 class Calibration(Confirmable):
@@ -274,6 +281,16 @@ def extrude(body: Extrude, request: Request):
 def change(body: FilamentChange, request: Request):
     return _run(request, body, lambda c: c.change_filament(
         body.load, body.tray_id, body.temperature, body.confirm))
+
+
+@router.get("/filament/materials")
+def materials():
+    return [{"name": name, "nozzle_min": low, "nozzle_max": high} for name, (_, low, high) in MATERIALS.items()]
+
+
+@router.post("/filament/slot")
+def slot(body: Slot, request: Request):
+    return _run(request, body, lambda c: c.set_slot(body.tray_id, body.material, body.color))
 
 
 # -- printer storage -----------------------------------------------------------

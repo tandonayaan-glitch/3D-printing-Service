@@ -49,7 +49,7 @@ def test_accepts_every_control_the_server_builds(policy):
         commands.home("X"), commands.jog("x", -10.5, 3000), commands.jog("z", 0.2, 600),
         commands.move_absolute({"x": 120.5, "y": 85.25, "z": 30}, 3000, 600, True),
         commands.extrude(15.5, 180), commands.extrude(-5, 180), commands.skip_objects([3]),
-        commands.change_filament(True, 254, 220), commands.calibration(True, False, False),
+        commands.change_filament(True, 254, 220), commands.filament_setting(1, "GFL99", "PLA", "FF0000", 190, 240), commands.calibration(True, False, False),
     ]
     assert policy(allowed) == ["ok"] * len(allowed)
 
