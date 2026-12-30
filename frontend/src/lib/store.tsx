@@ -93,11 +93,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={{ live, socketOpen, events, toast, confirm, act }}>
       {children}
-      <div className="fixed bottom-3 right-3 z-40 flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2" aria-live="polite">
+      <div className="fixed bottom-16 right-3 z-40 lg:bottom-3 flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`card !p-3 text-sm shadow-lg border-l-4 ${
-            t.level === 'error' ? '!border-l-red-500' : t.level === 'warning' ? '!border-l-amber-500'
-              : t.level === 'success' ? '!border-l-green-500' : '!border-l-sky-500'}`}>{t.message}</div>
+            t.level === 'error' ? '!border-l-critical' : t.level === 'warning' ? '!border-l-warning'
+              : t.level === 'success' ? '!border-l-good' : '!border-l-accent'}`}>{t.message}</div>
         ))}
       </div>
       {question && (

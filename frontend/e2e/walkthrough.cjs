@@ -74,7 +74,7 @@ const PAGES = [['/', 'Dashboard'], ['/monitoring', 'Monitoring'], ['/control', '
   await button('List').click().catch(() => page.getByRole('tab', { name: 'List' }).click());
   await page.getByRole('tab', { name: 'Grid' }).click();
   await page.getByRole('button', { name: /Simulator sample/ }).first().click();
-  await page.getByRole('dialog').waitFor(); await shot('06-library-details');
+  await page.getByRole('dialog').waitFor(); await page.waitForTimeout(400); await shot('06-library-details');
   await button('Add to queue').click(); await page.getByText('Added to queue').waitFor(); await button('Close details').click(); ok('library grid, list, details and queueing');
   await go('/queue'); await page.getByText(/1 remaining/).waitFor(); await shot('07-queue'); ok('queue shows the job');
 

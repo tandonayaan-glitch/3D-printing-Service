@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BarChart } from '../components/charts';
 import { Badge, Card, Empty, Page, Segmented, Skeleton, Stat, type Tone } from '../components/ui';
 import { duration, jobName, value, when } from '../lib/format';
+import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 import type { PrintRecord } from '../lib/types';
 
@@ -66,7 +67,9 @@ interface Stats {
 const hours = (rows: Period[] = []) => rows.map((p) => ({ label: p.period, amount: p.hours, note: `${p.hours.toFixed(1)} h · ${p.success} successful, ${p.failed} failed` }));
 
 export function Analytics() {
-  const [which, setWhich] = useState<'real' | 'sim'>('real');
+  const simulating = !!useStore().live.status?.simulated;
+  const [picked, setWhich] = useState<'real' | 'sim' | null>(null);
+  const which = picked ?? (simulating ? 'sim' : 'real');
   const { data } = useData<Stats>(`/analytics?simulated=${which === 'sim'}`, 30000);
   const s = data?.totals;
   const outcomes = s ? ([['Successful', s.success, 'var(--good)', Check], ['Failed', s.failed, 'var(--critical)', X], ['Cancelled', s.cancelled, 'var(--muted)', CircleStop], ['Unknown', s.unknown, 'var(--warning)', CircleHelp]] as const) : [];

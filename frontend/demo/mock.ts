@@ -58,6 +58,7 @@ function get(path: string): unknown {
   const route = path.split('?')[0];
   if (route.endsWith('/toolpath')) return toolpath();
   const table: Record<string, () => unknown> = {
+    '/sim': () => ({ active: true, online: true, powered: true, gateway_down: false, speed: 60, state: t.gcode_state, can_resume_on_screen: false }),
     '/filament/materials': () => ['PLA', 'PLA-CF', 'PETG', 'TPU', 'ABS', 'ASA', 'PC', 'PA', 'PVA'].map((name) => ({ name, nozzle_min: 190, nozzle_max: 260 })),
     '/auth/state': () => ({ configured: true, authenticated: true, username: 'demo', csrf: 'demo', needs_setup_token: false }),
     '/queue': () => ({ paused: queuePaused, reason: queuePaused ? 'Paused by you' : null, plate_clear: plateClear, items: queue, active: 1, next: 1,
@@ -88,6 +89,9 @@ function post(path: string, body: Record<string, unknown>): boolean {
   else if (path === '/control/nozzle') t.nozzle_target = t.nozzle_temp = Number(body.value);
   else if (path === '/control/fan') t.part_fan = Number(body.value);
   else if (path === '/filament/slot') { const tray = t.trays.find((x) => x.id === body.tray_id); if (tray) Object.assign(tray, { material: String(body.material), color: String(body.color) }); }
+  else if (path === '/sim/print') Object.assign(t, { gcode_state: 'RUNNING', busy: true, stage: 'Printing', progress: 0, layer: 0 });
+  else if (path === '/sim/action' && body.action === 'filament_runout') Object.assign(t, { gcode_state: 'PAUSE', stage: 'Filament runout' });
+  else if (path === '/sim/action' && (body.action === 'finish' || body.action === 'fail')) Object.assign(t, { gcode_state: body.action === 'finish' ? 'FINISH' : 'FAILED', busy: false, progress: 100 });
   else if (path === '/control/light') t.light_on = Boolean(body.on);
   else if (path === '/control/speed-level') {
     t.speed_level = Number(body.level);
