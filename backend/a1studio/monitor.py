@@ -41,6 +41,8 @@ class Monitor:
                 if data:
                     self.notify("connection", "info", "Printer connected")
                 else:
+                    # Anything may happen while we cannot see the printer.
+                    self.db.set_setting("plate_clear", False)
                     self.notify("connection", "warning", "Printer disconnected")
             elif kind == "state" and self.manager.connected:
                 telemetry = self.manager.state.snapshot()
@@ -49,6 +51,12 @@ class Monitor:
                 self._track_temperatures(telemetry)
 
     # -- prints --------------------------------------------------------------
+    def _stale_name(self, record: dict, telemetry: dict) -> bool:
+        """The A1 sends deltas, so the previous job's name can linger briefly."""
+        reported = telemetry.get("subtask_name")
+        return (record["state"] == "starting" and bool(reported) and reported != record["name"]
+                and reported == self.db.get_setting("name_before_submit"))
+
     def _matches(self, record: dict, telemetry: dict) -> bool:
         reported = telemetry.get("subtask_name")
         return not reported or record["source"] != "studio" or reported == record["name"]
@@ -58,7 +66,18 @@ class Monitor:
         if state is None:
             return
         record = self.open_print()
+        calibrating = self.db.get_setting("calibration_started")
+        if calibrating:
+            if state in ACTIVE and record is None and time.time() - calibrating < 3600:
+                self.db.set_setting("calibration_active", True)
+                return
+            if state not in ACTIVE and (self.db.get_setting("calibration_active")
+                                        or time.time() - calibrating > 120):
+                self.db.set_setting("calibration_started", None)
+                self.db.set_setting("calibration_active", False)
         if state in ACTIVE:
+            if record and self._stale_name(record, telemetry):
+                return
             if record and not self._matches(record, telemetry):
                 self._finish(record, "unknown", "The printer started a different job")
                 record = None

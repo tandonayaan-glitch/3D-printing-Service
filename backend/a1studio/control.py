@@ -37,6 +37,8 @@ class ControlService:
         self._busy_until = 0.0
         self._requests: OrderedDict[str, dict] = OrderedDict()
         self._requests_lock = threading.Lock()
+        # Returns why manual actions must wait (a print being started or recovered).
+        self.pending_reason = lambda: None
 
     # -- plate ---------------------------------------------------------------
     @property
@@ -55,7 +57,13 @@ class ControlService:
             raise Refused("Waiting for the first telemetry report from the printer")
         return status["telemetry"]
 
+    def _require_free(self) -> None:
+        reason = self.pending_reason()
+        if reason:
+            raise Refused(reason)
+
     def _require_idle(self, telemetry: dict, what: str) -> None:
+        self._require_free()
         state = telemetry["gcode_state"]
         if state not in IDLE_STATES:
             raise Refused(f"{what} is disabled while the printer is {state or 'in an unknown state'}")
@@ -128,15 +136,18 @@ class ControlService:
         telemetry = self._telemetry()
         if not 0 <= celsius <= model.NOZZLE_MAX:
             raise Refused(f"Nozzle temperature must be 0-{model.NOZZLE_MAX} C")
-        if telemetry["busy"] and not confirm:
-            raise NeedsConfirmation("A print is active. Changing the nozzle temperature can ruin it.")
+        warnings = []
+        if telemetry["busy"]:
+            warnings.append("A print is active. Changing the nozzle temperature can ruin it.")
         tray_id = telemetry["active_tray"]
         tray = next((t for t in telemetry["trays"] if t["id"] == tray_id), None)
-        if tray and tray["nozzle_max"] and celsius > tray["nozzle_max"] and not confirm:
-            raise NeedsConfirmation(
+        if tray and tray["nozzle_max"] and celsius > tray["nozzle_max"]:
+            warnings.append(
                 f"{celsius} C is above the {tray['nozzle_max']} C maximum of the loaded "
                 f"{tray['material'] or 'filament'}."
             )
+        if warnings and not confirm:
+            raise NeedsConfirmation(" ".join(warnings))
         return self._send(f"Nozzle {celsius} C", commands.nozzle_temp(celsius))
 
     def set_fan(self, percent: int, confirm: bool = False) -> dict:
@@ -222,8 +233,7 @@ class ControlService:
         axes = axes.upper()
         if axes not in ("", "X", "Y", "Z"):
             raise Refused("Choose X, Y, Z or all axes")
-        if axes in ("", "Z"):
-            self._require_plate(confirm, "Homing")
+        self._require_plate(confirm, "Homing")
         label = f"Home {axes or 'all'}"
         return self._exclusive_motion(12.0 if axes != "" else 30.0, label, commands.home(axes))
 
@@ -241,6 +251,7 @@ class ControlService:
         if not low <= feed <= high:
             raise Refused(f"{axis.upper()} speed must be {low}-{high} mm/min")
         homed = (telemetry["homed"] or {}).get(axis, False)
+        warnings = []
         if not homed:
             if axis == "z" and distance < 0:
                 raise Refused("Home Z before moving down: the nozzle height is unknown")
@@ -248,14 +259,16 @@ class ControlService:
                 raise Refused(
                     f"{axis.upper()} is not homed; moves are limited to {UNHOMED_JOG_MAX:g} mm"
                 )
-            if not confirm:
-                raise NeedsConfirmation(
-                    f"{axis.upper()} is not homed, so the printer cannot enforce travel limits."
-                )
-        if axis != "z":
-            self._require_plate(confirm, "Moving the toolhead or bed")
-        elif distance < 0:
-            self._require_plate(confirm, "Lowering the toolhead")
+            warnings.append(
+                f"{axis.upper()} is not homed, so the printer cannot enforce travel limits."
+            )
+        # Every warning goes into one prompt: a single "yes" must have seen them all.
+        if not self.plate_clear and (axis != "z" or distance < 0):
+            warnings.append(
+                "The build plate has not been confirmed clear; this move could hit a printed part."
+            )
+        if warnings and not confirm:
+            raise NeedsConfirmation(" ".join(warnings))
         seconds = abs(distance) / (feed / 60) + 0.4
         return self._exclusive_motion(
             seconds, f"Jog {axis.upper()} {distance:+g} mm", commands.jog(axis, distance, feed)
@@ -296,6 +309,7 @@ class ControlService:
 
     # -- filament ------------------------------------------------------------
     def _require_hot(self, telemetry: dict) -> None:
+        self._require_free()
         if telemetry["gcode_state"] not in IDLE_STATES | {"PAUSE"}:
             raise Refused("Filament cannot be moved manually during a print")
         actual, target = telemetry["nozzle_temp"], telemetry["nozzle_target"]
@@ -321,6 +335,7 @@ class ControlService:
 
     def change_filament(self, load: bool, tray_id: int, temperature: int, confirm: bool = False) -> dict:
         telemetry = self._telemetry()
+        self._require_free()
         if telemetry["gcode_state"] not in IDLE_STATES | {"PAUSE"}:
             raise Refused("Filament cannot be changed during a print")
         if load and tray_id not in {t["id"] for t in telemetry["trays"]}:
@@ -348,7 +363,10 @@ class ControlService:
                 "Calibration moves and heats the printer for several minutes. The build plate "
                 "must be empty."
             )
-        return self._send("Calibration", commands.calibration(bed_level, vibration, motor_noise))
+        result = self._send("Calibration", commands.calibration(bed_level, vibration, motor_noise))
+        # Calibration reports RUNNING; it must not be recorded as a print.
+        self.db.set_setting("calibration_started", time.time())
+        return result
 
     def set_option(self, name: str, enabled: bool) -> dict:
         self._telemetry()
@@ -368,14 +386,27 @@ class ControlService:
         if verdict["risk"] == "blocked":
             raise Refused(f"Blocked: {verdict['reason']}")
         telemetry = self._telemetry()
+        # Send only what was classified: comments are dropped and case normalised.
+        lines = [p if p.upper().startswith("M1002") else p.upper()
+                 for p in (ln["line"].split(";")[0].strip() for ln in verdict["lines"]) if p]
+        if telemetry["busy"] and any(line != "M400" for line in lines):
+            # Even mode changes (G91, G92, M83) would corrupt the running job.
+            raise Refused("The console only accepts M400 while the printer is busy")
+        warnings = []
         if verdict["risk"] == "motion":
             self._require_idle(telemetry, "Motion G-code")
+            moves = [line for line in lines if line.split()[0] in ("G0", "G1")]
+            if moves and not all((telemetry["homed"] or {}).get(a) for a in "xyz"):
+                raise Refused("Home all axes before sending movement G-code")
+            if not self.plate_clear:
+                warnings.append("The build plate has not been confirmed clear.")
         if verdict["risk"] == "extrude":
             self._require_hot(telemetry)
-        if verdict["risk"] != "safe" and not confirm:
-            raise NeedsConfirmation(f"Send this G-code? Risk: {verdict['risk']} ({verdict['reason']}).")
-        # Send only what was classified: comments are dropped and case normalised.
-        parts = (ln["line"].split(";")[0].strip() for ln in verdict["lines"])
-        clean = "\n".join(
-            p if p.upper().startswith("M1002") else p.upper() for p in parts if p)
+        if verdict["risk"] != "safe":
+            warnings.insert(0, f"Send this G-code? Risk: {verdict['risk']} ({verdict['reason']}).")
+        if warnings and not confirm:
+            raise NeedsConfirmation(" ".join(warnings))
+        clean = "\n".join(lines)
+        if verdict["risk"] == "motion":
+            clean = f"M211 S\nM211 X1 Y1 Z1\n{clean}\nM211 R"
         return self._send("Console G-code", commands.gcode(clean))

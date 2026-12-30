@@ -91,6 +91,11 @@ class PrinterManager:
         if error != self.last_error or changed:
             self._log("Connected" if connected else (error or "Disconnected"))
         self.connected, self.last_error = connected, error
+        if changed and not connected:
+            # Old readings must never drive an interlock after a reconnect.
+            modules = self.state.modules
+            self.state.reset()
+            self.state.modules = modules
         if changed:
             self.connected_since = time.time() if connected else None
             if connected:

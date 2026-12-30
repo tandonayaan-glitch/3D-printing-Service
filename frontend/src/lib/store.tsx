@@ -46,8 +46,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (error instanceof ApiError && error.code === 'confirm') {
           if (!(await confirm(error.message))) return false;
-          // A print start can need two separate acknowledgements: plate, then warnings.
-          if (confirmKey === 'print') payload[payload.plate_confirmed ? 'accept_warnings' : 'plate_confirmed'] = true;
+          // A print start lists every open question (plate and warnings) in one prompt.
+          if (confirmKey === 'print') payload.plate_confirmed = payload.accept_warnings = true;
           else payload[confirmKey] = true;
           continue;
         }

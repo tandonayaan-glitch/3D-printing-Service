@@ -36,7 +36,15 @@ class JobService:
         self.control, self.monitor = control, monitor
         self._start_lock = threading.Lock()
         self.transfer: dict | None = None
+        self.submitting_queue_id: int | None = None
+        control.pending_reason = self._pending_reason
         monitor.on_print_finished = self._print_finished
+
+    def _pending_reason(self) -> str | None:
+        record = self.monitor.open_print()
+        if self._start_lock.locked() or (record and record["state"] == "starting"):
+            return "A print is being started; wait until it is running"
+        return None
 
     # -- queue state ---------------------------------------------------------
     @property
@@ -88,6 +96,8 @@ class JobService:
             self.db.update("queue", item_id, **values)
 
     def remove(self, item_id: int) -> None:
+        if item_id == self.submitting_queue_id:
+            raise Refused("This item is being sent to the printer")
         if self._item(item_id)["state"] == "active":
             raise Refused("This item is printing; stop the print first")
         self.db.execute("DELETE FROM queue WHERE id=?", (item_id,))
@@ -172,15 +182,21 @@ class JobService:
             raise Refused("A print is already being submitted")
         try:
             options = {**DEFAULT_OPTIONS, **options}
+            self.submitting_queue_id = queue_id
             report = self.preflight(file_id, plate_index, options)
             if report["errors"]:
                 raise Refused("; ".join(report["errors"]))
+            # One prompt carries every open question.
+            questions = []
             if not (self.control.plate_clear or plate_confirmed):
-                raise NeedsConfirmation("Confirm that the build plate is empty before printing.")
+                questions.append("Confirm that the build plate is empty before printing.")
             if report["warnings"] and not accept_warnings:
-                raise NeedsConfirmation(" ".join(report["warnings"]) + " Print anyway?")
+                questions.append(" ".join(report["warnings"]) + " Print anyway?")
+            if questions:
+                raise NeedsConfirmation(" ".join(questions))
             return self._submit(file_id, plate_index, options, queue_id)
         finally:
+            self.submitting_queue_id = None
             self.transfer = None
             self._start_lock.release()
 
@@ -192,6 +208,9 @@ class JobService:
         storage = self.manager.storage
         if storage is None:
             raise Refused("Printer is not connected")
+
+        link = self.manager.link
+        plate_was_clear = self.control.plate_clear
 
         def progress(sent: int, total: int) -> None:
             self.transfer = {"name": row["name"], "sent": sent, "total": total}
@@ -205,6 +224,13 @@ class JobService:
         telemetry = self.manager.status()["telemetry"]
         if not self.manager.connected or telemetry["gcode_state"] not in IDLE_STATES or self.monitor.open_print():
             raise Refused("The printer's state changed during the upload; nothing was started")
+        if self.manager.link is not link or (plate_was_clear and not self.control.plate_clear):
+            raise Refused("The connection or plate status changed during the upload; nothing was started")
+        if queue_id and (self.paused or not self.db.one(
+                "SELECT 1 FROM queue WHERE id=? AND state='pending'", (queue_id,))):
+            raise Refused("The queue was paused or changed during the upload; nothing was started")
+        self.library.get(file_id)
+        self.db.set_setting("name_before_submit", telemetry["subtask_name"])
 
         nozzle = self.db.one("SELECT id FROM nozzles WHERE active=1")
         job_name = remote.removesuffix(".gcode.3mf")
@@ -260,7 +286,8 @@ class JobService:
             self.start(item["file_id"], item["plate"], options, queue_id=item["id"],
                        accept_warnings=bool(options.get("accept_warnings")))
         except (Refused, NeedsConfirmation, KeyError) as exc:
-            self.set_paused(True, str(exc))
+            if not self.paused:
+                self.set_paused(True, str(exc))
             self.monitor.notify("queue", "warning", f"Queue paused: {exc}")
 
     def _print_finished(self, record: dict) -> None:

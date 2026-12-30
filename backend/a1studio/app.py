@@ -109,6 +109,21 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
         if origin and request.method not in ("GET", "HEAD", "OPTIONS"):
             if urlsplit(origin).netloc != request.headers.get("host"):
                 return JSONResponse({"detail": "Cross-origin request refused"}, 403)
+        # Reject bodies before they are parsed (multipart is spooled to disk first).
+        path = request.url.path
+        if request.method not in ("GET", "HEAD", "OPTIONS") and path.startswith("/api/") \
+                and path not in ("/api/auth/login", "/api/auth/setup") \
+                and not path.startswith("/api/gateway/v1/") \
+                and not services.auth.get_session(request.cookies.get(COOKIE), touch=False):
+            return error(401, "auth", "Sign in required")
+        length = request.headers.get("content-length")
+        limit = 64 * 1024
+        if path == "/api/files":
+            limit = (services.settings.max_upload_mb + 1) * 1024 * 1024
+            if request.method == "POST" and length is None:
+                return error(411, "invalid", "Content-Length is required")
+        if length and (not length.isdigit() or int(length) > limit):
+            return error(413, "invalid", "Request body is too large")
         response = await call_next(request)
         if request.method not in ("GET", "HEAD", "OPTIONS"):
             hub.dirty.set()  # plate state and motion lock are not printer telemetry
