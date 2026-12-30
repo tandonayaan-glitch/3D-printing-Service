@@ -120,8 +120,8 @@ config is stored in the `settings` table with the access code encrypted by
   `printer/ftps.py`, `recovery.py`.
 - **Then:** real slicer exports; ask the owner about their existing Termux
   workflow; flash the ESP32; frontend tests; built-in certificate generation;
-  review OrcaSlicer/OctoPrint/FlowQ and the official wiki.
-- **Blockers:** no physical hardware; `wiki.bambulab.com` not reachable.
+  review OrcaSlicer/OctoPrint/FlowQ.
+- **Blockers:** no physical hardware.
 - ESP32 offline build: `ESP_PROTOCOLS_PATH=<esp-protocols> IDF_COMPONENT_MANAGER=0 idf.py build`.
   Allowlist test: `CJSON_DIR=$IDF_PATH/components/json/cJSON pytest`.
 

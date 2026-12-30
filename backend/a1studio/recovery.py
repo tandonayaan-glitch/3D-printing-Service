@@ -220,9 +220,12 @@ class RecoveryService:
             if session["state"] != "UNRECOVERABLE":
                 self._move(session, "PRINTER_REBOOTED",
                            "The printer is idle with no job: it has probably restarted", level="warning")
-                self._move(session, "WAITING_FOR_CONFIRMATION",
-                           "Check the printer's screen. If it offers to resume the print, choose Resume there.",
-                           level="warning")
+                advice = ("Check the part is still stuck down, then look at the printer's screen. If it "
+                          "offers to resume the print, choose Resume there.")
+                layer = session["last"].get("layer")
+                if layer is not None and layer <= 1:
+                    advice += " Bambu states power-loss recovery does not work during the first layer."
+                self._move(session, "WAITING_FOR_CONFIRMATION", advice, level="warning")
         self._snapshot(session, telemetry)
         if session["state"] == "UNRECOVERABLE" and state in ("IDLE", "FINISH", "FAILED"):
             # Nothing left to wait for: close the record so nothing stays blocked.

@@ -3,6 +3,26 @@
 Researched 2026-12-30. "Source" says where a claim comes from. Nothing here has
 been confirmed on a physical A1 by this project.
 
+## Confirmed by Bambu's wiki (read after the first build)
+
+- [A1 firmware history](https://wiki.bambulab.com/en/a1/manual/a1-firmware-release-history):
+  Authorization Control and Developer Mode arrived in 01.05.00.00 (2025-06-03);
+  newest listed is 01.09.00.00 (2026-11-09), which includes a power-loss recovery
+  fix and stops calibration being started during a print.
+- [Third-party integration](https://wiki.bambulab.com/en/software/third-party-integration):
+  without Developer Mode, print starts and movement, temperature, fan, AMS and
+  calibration control need authorization; status updates still flow.
+- [Developer Mode](https://wiki.bambulab.com/en/knowledge-sharing/enable-developer-mode):
+  needs LAN Only Mode; opens MQTT, live stream and FTP.
+- [Power loss recovery](https://wiki.bambulab.com/en/knowledge-sharing/power-loss-recovery):
+  state (axes, extruder, G-code line, temperatures) is saved as power fails; on
+  restart the *screen* asks whether to resume; it does not work during the first
+  layer; Z is not re-homed; a cooled part may detach (PLA especially).
+- [A1 FAQ](https://wiki.bambulab.com/en/a1/manual/faq): the A1 offers resume after
+  power returns.
+
+None of these pages describes resuming after power loss remotely.
+
 ## Sources
 
 | Source | Licence | Used for |
@@ -13,15 +33,13 @@ been confirmed on a physical A1 by this project.
 | [bambulabs_api](https://pypi.org/project/bambulabs-api/) 2.6.6 | see package | cross-check of FTPS and camera |
 
 Not yet reviewed: OrcaSlicer, OctoPrint, Moonraker, FlowQ / Infinity Flow,
-mrquentin/bambu-controller, voska/bambu, and the official wiki
-(`wiki.bambulab.com` was blocked by the build environment's network policy).
+mrquentin/bambu-controller, voska/bambu.
 
 ## Access and firmware
 
 - Third-party control needs **LAN Only + Developer Mode**; A1 firmware
-  01.05.00.00 introduced authorization control (secondary web sources, not an
-  official page). The newest A1 version seen in search results was 01.09.00.00,
-  also unverified.
+  01.05.00.00 introduced authorization control; newest A1 firmware listed is
+  01.09.00.00 (official wiki, see above).
 - `print.fun` bit `0x20000000` set means MQTT signing is required, i.e.
   Developer Mode is off (ha-bambulab). A1 Studio shows this and blocks printing.
 
@@ -111,7 +129,7 @@ A1 Studio calling into the gateway (needs open ports).
 
 | Fact | Source |
 |---|---|
-| The A1 has firmware power-loss recovery, on by default, and offers resume on its screen after power returns | community forum reports (mixed reliability) |
+| The A1 has firmware power-loss recovery and offers resume on its screen after power returns; not during the first layer | Bambu wiki; forum users report mixed reliability |
 | `0300-400D` = "Resume failed after power loss." | Bambu HMS text bundled in ha-bambulab |
 | HMS `0300-4100-0001-0001` = voltage unstable, power failure protection triggered | same |
 | `0300-8000` = "paused for unknown reason, you can select Resume" | same |

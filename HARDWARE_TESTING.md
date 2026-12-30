@@ -3,7 +3,8 @@
 You run these, in order, standing next to the printer with the power switch in
 reach. Stop at the first surprise. Nothing here has been verified yet.
 
-Preparation: LAN Only + Developer Mode on, microSD inserted, plate empty.
+Preparation: firmware 01.05.00.00 or newer (research was against 01.09.00.00),
+LAN Only + Developer Mode on, microSD inserted, plate empty.
 
 ## 1. Read-only (no motion, no heat)
 - [ ] Settings → Test connection: MQTT, FTPS and camera all pass

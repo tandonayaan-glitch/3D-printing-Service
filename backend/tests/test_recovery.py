@@ -228,3 +228,10 @@ def test_resume_waits_without_holding_the_lock(services, sim, printing):
     services.control.resume = check
     printing.resume(True)
     assert free == [True]
+
+
+def test_first_layer_interruption_says_recovery_will_not_work(services, sim, add_file):
+    services.jobs.start(add_file()["id"], 1, {}, plate_confirmed=True)
+    report(sim, gcode_state="RUNNING", layer_num=1, stg_cur=0)
+    outage(sim, gcode_state="IDLE", subtask_name="")
+    assert "first layer" in services.db.all("SELECT message FROM recovery_events ORDER BY id")[-1]["message"]
