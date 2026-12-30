@@ -18,10 +18,12 @@ export function NumberControl(props: Props) {
   const edited = useRef(false);
   const saved = useData<{ id: number; kind: string; name: string; value: number }[]>('/presets');
 
-  // Follow the printer's target until the user starts typing.
+  // Follow the printer until the user starts typing: its target, or for settings
+  // without one (the fan) the reported value.
+  const reported = target !== undefined ? target : actual;
   useEffect(() => {
-    if (!edited.current && target !== null && target !== undefined) setDraft(String(target));
-  }, [target]);
+    if (!edited.current && reported !== null && reported !== undefined) setDraft(String(reported));
+  }, [reported]);
 
   const number = Number(draft);
   const decimals = String(step).split('.')[1]?.length ?? 0;
