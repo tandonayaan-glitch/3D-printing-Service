@@ -110,6 +110,8 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
             if urlsplit(origin).netloc != request.headers.get("host"):
                 return JSONResponse({"detail": "Cross-origin request refused"}, 403)
         response = await call_next(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            hub.dirty.set()  # plate state and motion lock are not printer telemetry
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
