@@ -210,6 +210,46 @@ def plate_clear(request: Request):
     return {"ok": True}
 
 
+# -- recovery ------------------------------------------------------------------
+class RecoverySettings(Body):
+    auto_reconnect: bool | None = None
+    auto_resume: bool | None = None
+    approved_codes: list[str] | None = None
+    max_attempts: int | None = None
+    retry_delay_s: int | None = None
+    recovery_window_min: int | None = None
+    notify: bool | None = None
+
+
+class Confirm(Body):
+    confirm: bool = False
+
+
+@router.get("/recovery")
+def recovery(request: Request):
+    return services(request).recovery.overview()
+
+
+@router.put("/recovery/settings")
+def recovery_settings(body: RecoverySettings, request: Request):
+    s = services(request)
+    saved = s.recovery.save_settings(body.model_dump(exclude_none=True))
+    s.db.event("config", "info", "Recovery settings changed")
+    return saved
+
+
+@router.post("/recovery/resume")
+def recovery_resume(body: Confirm, request: Request):
+    services(request).recovery.resume(body.confirm)
+    return {"ok": True}
+
+
+@router.post("/recovery/abandon")
+def recovery_abandon(body: Confirm, request: Request):
+    services(request).recovery.abandon(body.confirm)
+    return {"ok": True}
+
+
 # -- history -------------------------------------------------------------------
 @router.get("/history")
 def history(request: Request, limit: int = 200):

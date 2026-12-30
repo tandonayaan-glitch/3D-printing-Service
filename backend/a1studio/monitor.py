@@ -26,6 +26,9 @@ class Monitor:
         self._paused_stage: str | None = None
         self.on_event: Callable[[dict], None] = lambda _: None
         self.on_print_finished: Callable[[dict], None] = lambda _: None
+        self.finished_hooks: list[Callable[[dict], None]] = []
+        # Recovery keeps a record open when the printer's idle state is ambiguous.
+        self.hold: Callable[[dict], bool] = lambda _: False
 
     def notify(self, kind: str, level: str, message: str, data=None) -> None:
         self.on_event(self.db.event(kind, level, message, data))
@@ -102,7 +105,7 @@ class Monitor:
                 else:
                     errors = ", ".join(e["code"] for e in telemetry["errors"]) or None
                     self._finish(record, "failed", errors or "The printer reported a failure")
-            elif state == "IDLE":
+            elif state == "IDLE" and not self.hold(record):
                 self._finish(record, "unknown", "Outcome was not observed")
 
     def check_start_timeout(self) -> None:
@@ -138,7 +141,15 @@ class Monitor:
         word = {"success": "completed", "failed": "failed", "cancelled": "was cancelled"}.get(
             outcome, "ended with an unknown outcome")
         self.notify("print", level, f"Print {record['name']} {word}", {"print_id": record["id"]})
+        for hook in self.finished_hooks:
+            hook(record)
         self.on_print_finished(record)
+
+    def abandon(self, record: dict, reason: str) -> None:
+        with self._lock:
+            current = self.open_print()
+            if current and current["id"] == record["id"]:
+                self._finish(current, "failed", reason)
 
     # -- alerts --------------------------------------------------------------
     def _track_errors(self, telemetry: dict) -> None:

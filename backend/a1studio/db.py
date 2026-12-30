@@ -108,6 +108,18 @@ MIGRATIONS: list[str] = [
         created_at REAL NOT NULL, last_seen REAL, address TEXT, info TEXT NOT NULL
     );
     """,
+    """
+    CREATE TABLE recovery_sessions (
+        print_id INTEGER PRIMARY KEY, state TEXT NOT NULL, printer_serial TEXT, gateway_id TEXT,
+        file_sha256 TEXT, last TEXT NOT NULL DEFAULT '{}', gap INTEGER NOT NULL DEFAULT 0,
+        interrupted_at REAL, interruption TEXT, attempts INTEGER NOT NULL DEFAULT 0,
+        result TEXT, updated_at REAL NOT NULL, closed_at REAL
+    );
+    CREATE TABLE recovery_events (
+        id INTEGER PRIMARY KEY, print_id INTEGER NOT NULL, ts REAL NOT NULL,
+        state TEXT NOT NULL, message TEXT NOT NULL
+    );
+    """,
 ]
 
 

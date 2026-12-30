@@ -13,13 +13,14 @@ import Monitoring from './pages/Monitoring';
 import Movement from './pages/Movement';
 import Nozzles from './pages/Nozzles';
 import Queue from './pages/Queue';
+import Recovery from './pages/Recovery';
 import Settings from './pages/Settings';
 
 const PAGES = [
   ['/', 'Dashboard', Dashboard], ['/control', 'Printer Control', Control], ['/movement', 'XYZ Movement', Movement],
   ['/upload', 'Prepare / Upload', Upload], ['/queue', 'Print Queue', Queue], ['/library', 'Library', Library],
   ['/nozzles', 'Nozzle Management', Nozzles], ['/filament', 'Extruder & Filament', Filament],
-  ['/monitoring', 'Monitoring', Monitoring], ['/history', 'Print History', History],
+  ['/monitoring', 'Monitoring', Monitoring], ['/recovery', 'Smart Recovery', Recovery], ['/history', 'Print History', History],
   ['/analytics', 'Analytics', Analytics], ['/console', 'Advanced Console', Console], ['/connectivity', 'Printer Connectivity', Connectivity], ['/settings', 'Settings', Settings],
 ] as const;
 

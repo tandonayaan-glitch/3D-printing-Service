@@ -21,6 +21,7 @@ from .printer.ftps import FtpsStorage, StorageError
 from .printer.manager import PrinterManager
 from .printer.mqtt import MqttLink
 from .printer.simulator import SimulatedCamera, SimulatedPrinter, SimulatedStorage
+from .recovery import RecoveryService
 from .security import AuthService, SecretBox
 
 _SERIAL = re.compile(r"^[A-Z0-9]{10,20}$")
@@ -56,7 +57,15 @@ class Services:
         self.control = ControlService(self.manager, self.db)
         self.monitor = Monitor(self.db, self.manager)
         self.jobs = JobService(self.db, self.library, self.manager, self.control, self.monitor)
+        self.recovery = RecoveryService(self.db, self.manager, self.monitor, self.control)
+        self.recovery.printer_identity = self._printer_identity
+        starting = self.control.pending_reason
+        self.control.pending_reason = lambda: starting() or self.recovery.pending_reason()
+        # Recovery observes first, so it can keep a print record open.
+        self.manager.subscribe(self.recovery.handle)
         self.manager.subscribe(self.monitor.handle)
+        self._drop_link = False
+        self.manager.subscribe(self._connection_policy)
         self.gateways = GatewayRegistry(self.db)
         self.sessions = SessionHub()
         self._stop = threading.Event()
@@ -64,6 +73,7 @@ class Services:
         # A restart invalidates any earlier "plate is clear" and never resumes on its own.
         self.control.set_plate_clear(False)
         self.jobs.set_paused(True, "A1 Studio was restarted; review the printer, then resume")
+        self.recovery.restarted()
 
     # -- printer configuration ----------------------------------------------
     def printer_config(self) -> dict:
@@ -114,6 +124,23 @@ class Services:
     def _require_no_print(self, what: str) -> None:
         if not self.manager.is_simulated and self.monitor.open_print() and self.manager.connected:
             raise Refused(f"Cannot {what} while a print is being tracked")
+
+    def _connection_policy(self, kind: str, data: object) -> None:
+        if kind == "connection" and not data and not self.recovery.settings()["auto_reconnect"]:
+            self._drop_link = True  # stopped from the background thread, not the link's own
+
+    def apply_connection_policy(self) -> None:
+        if self._drop_link and self.manager.link is not None:
+            self.manager.link.stop()
+            self.manager.last_error = "Disconnected. Automatic reconnection is off: press Reconnect."
+        self._drop_link = False
+
+    def _printer_identity(self) -> tuple[str | None, str | None]:
+        gateway = self.selected_gateway()
+        if gateway:
+            session = self.sessions.online(gateway)
+            return (session.printer.get("serial") if session else None), gateway
+        return (self.db.get_setting("printer") or {}).get("serial") or "SIMULATED", None
 
     # -- connection method ---------------------------------------------------
     def selected_gateway(self) -> str | None:
@@ -215,6 +242,8 @@ class Services:
                 try:
                     self.monitor.check_start_timeout()
                     self.manager.tick()
+                    self.recovery.tick()
+                    self.apply_connection_policy()
                     self.jobs.tick()
                     if count % 60 == 1:
                         self.monitor.check_maintenance()
