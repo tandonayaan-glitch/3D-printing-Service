@@ -1,0 +1,3 @@
+bambu_ca.pem: Bambu Lab root CA used to verify the printer's TLS certificate.
+Source: greghesp/ha-bambulab (pybambu/certs/bambu.cert), MIT License,
+Copyright (c) 2023 ha-bambulab contributors.

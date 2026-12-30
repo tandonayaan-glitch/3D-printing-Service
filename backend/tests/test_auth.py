@@ -1,0 +1,88 @@
+import time
+
+CREDS = {"username": "admin", "password": "correct-horse-battery"}
+
+
+def test_setup_once_and_password_is_hashed(authed, services):
+    assert authed.post("/api/auth/setup", json=CREDS).status_code == 409
+    stored = services.db.one("SELECT password_hash FROM users")["password_hash"]
+    assert stored.startswith("$argon2id$") and CREDS["password"] not in stored
+
+
+def test_weak_password_rejected(client):
+    r = client.post("/api/auth/setup", json={"username": "a", "password": "short"})
+    assert r.status_code == 422
+
+
+def test_login_logout(authed, client):
+    assert client.get("/api/printer/status").status_code == 200
+    assert authed.post("/api/auth/logout").status_code == 200
+    assert client.get("/api/printer/status").status_code == 401
+    assert client.post("/api/auth/login", json={**CREDS, "password": "wrong-password"}).status_code == 401
+    r = client.post("/api/auth/login", json=CREDS)
+    assert r.status_code == 200
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie
+    assert client.get("/api/printer/status").status_code == 200
+
+
+def test_rate_limit(authed, client):
+    for _ in range(5):
+        client.post("/api/auth/login", json={**CREDS, "password": "nope-nope-nope"})
+    r = client.post("/api/auth/login", json=CREDS)
+    assert r.status_code == 429 and int(r.headers["retry-after"]) > 0
+
+
+def test_session_expiry(authed, services):
+    services.db.execute("UPDATE sessions SET expires_at=?", (time.time() - 1,))
+    assert authed.get("/api/printer/status").status_code == 401
+
+
+def test_idle_expiry(authed, services):
+    services.db.execute("UPDATE sessions SET last_seen=?", (time.time() - 10**7,))
+    assert authed.get("/api/printer/status").status_code == 401
+
+
+def test_csrf_and_origin(authed):
+    assert authed.post("/api/queue/pause", headers={"X-CSRF-Token": "bad"}).status_code == 403
+    assert authed.post("/api/queue/pause", headers={"Origin": "http://evil.example"}).status_code == 403
+    assert authed.post("/api/queue/pause").status_code == 200
+
+
+def test_host_header_rebinding(client):
+    assert client.get("/api/auth/state", headers={"Host": "evil.example"}).status_code == 421
+    assert client.get("/api/auth/state", headers={"Host": "192.168.1.5:8000"}).status_code == 200
+
+
+def test_change_password(authed, client):
+    r = authed.post("/api/auth/password", json={
+        "current_password": CREDS["password"], "new_password": "another-long-password"})
+    assert r.status_code == 200
+    assert client.post("/api/auth/login", json=CREDS).status_code == 401
+
+
+def test_remote_setup_needs_token(services):
+    from fastapi.testclient import TestClient
+
+    from a1studio.app import create_app
+
+    with TestClient(create_app(services, background=False), client=("192.168.1.50", 1)) as c:
+        assert c.post("/api/auth/setup", json=CREDS).status_code == 403
+        assert c.post("/api/auth/setup", json={**CREDS, "setup_token": services.setup_token}).status_code == 200
+
+
+def test_every_api_route_requires_auth(client):
+    public = {"/api/auth/state", "/api/auth/setup", "/api/auth/login"}
+    checked = 0
+    for route in client.app.openapi()["paths"].items():
+        path, methods = route
+        if path in public or not path.startswith("/api/"):
+            continue
+        url = path.replace("{file_id}", "1").replace("{plate}", "1").replace("{folder_id}", "1") \
+            .replace("{item_id}", "1").replace("{row_id}", "1")
+        for method in methods:
+            r = client.request(method.upper(), url, json={})
+            assert r.status_code in (401, 422), f"{method} {path} -> {r.status_code}"
+            assert r.status_code == 401 or method != "get", path
+            checked += 1
+    assert checked > 50

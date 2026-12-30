@@ -1,0 +1,287 @@
+"""Print submission and the production queue.
+
+Safety invariants:
+  * a print is only submitted when the user has confirmed the plate is clear,
+    and submitting consumes that confirmation;
+  * an intent is recorded before the command is sent, so a restart can never
+    submit the same copy twice;
+  * anything unexpected pauses the queue.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+
+from .checks import check_plate, installed_nozzle, resolve_mapping
+from .control import IDLE_STATES, ControlService
+from .db import Database
+from .errors import NeedsConfirmation, Refused
+from .library import Library
+from .monitor import Monitor
+from .printer import commands
+from .printer.ftps import StorageError
+from .printer.manager import PrinterManager
+
+DEFAULT_OPTIONS = {
+    "bed_levelling": True, "flow_cali": False, "vibration_cali": False,
+    "timelapse": False, "use_ams": False, "ams_mapping": [],
+}
+
+
+class JobService:
+    def __init__(self, db: Database, library: Library, manager: PrinterManager,
+                 control: ControlService, monitor: Monitor):
+        self.db, self.library, self.manager = db, library, manager
+        self.control, self.monitor = control, monitor
+        self._start_lock = threading.Lock()
+        self.transfer: dict | None = None
+        monitor.on_print_finished = self._print_finished
+
+    # -- queue state ---------------------------------------------------------
+    @property
+    def paused(self) -> bool:
+        return bool(self.db.get_setting("queue_paused", True))
+
+    def set_paused(self, paused: bool, reason: str | None = None) -> None:
+        self.db.set_setting("queue_paused", paused)
+        self.db.set_setting("queue_reason", reason if paused else None)
+
+    def add(self, file_id: int, plate: int, copies: int | None = 1, priority: int = 0,
+            options: dict | None = None) -> int:
+        row = self.library.get(file_id)
+        meta = self.library.plate(row, plate)
+        if meta["errors"]:
+            raise Refused("; ".join(meta["errors"]))
+        if copies is not None and not 1 <= copies <= 10000:
+            raise Refused("Copies must be 1-10000, or unlimited")
+        position = self.db.one("SELECT COALESCE(MAX(position),0)+1 AS p FROM queue")["p"]
+        return self.db.insert(
+            "queue", file_id=file_id, plate=plate, position=position, priority=priority,
+            copies=copies, options=json.dumps({**DEFAULT_OPTIONS, **(options or {})}),
+            created_at=time.time(),
+        )
+
+    def _item(self, item_id: int) -> dict:
+        item = self.db.one("SELECT * FROM queue WHERE id=?", (item_id,))
+        if not item:
+            raise KeyError("Queue item not found")
+        return item
+
+    def update(self, item_id: int, changes: dict) -> None:
+        item = self._item(item_id)
+        values: dict = {}
+        if "copies" in changes:
+            copies = changes["copies"]
+            if copies is not None and not max(item["completed"], 1) <= copies <= 10000:
+                raise Refused("Copies cannot be below the number already completed")
+            values["copies"] = copies
+            if item["state"] == "done" and (copies is None or copies > item["completed"]):
+                values["state"] = "pending"
+        if changes.get("priority") is not None:
+            values["priority"] = changes["priority"]
+        if changes.get("held") is not None:
+            if item["state"] in ("active", "done"):
+                raise Refused("This item cannot be held right now")
+            values["state"] = "held" if changes["held"] else "pending"
+        if values:
+            self.db.update("queue", item_id, **values)
+
+    def remove(self, item_id: int) -> None:
+        if self._item(item_id)["state"] == "active":
+            raise Refused("This item is printing; stop the print first")
+        self.db.execute("DELETE FROM queue WHERE id=?", (item_id,))
+
+    def reorder(self, ids: list[int]) -> None:
+        current = {r["id"] for r in self.db.all("SELECT id FROM queue")}
+        if len(ids) != len(set(ids)) or set(ids) != current:
+            raise Refused("The queue changed; reload and try again")
+        with self.db.transaction():
+            for position, item_id in enumerate(ids, start=1):
+                self.db.update("queue", item_id, position=position)
+
+    def next_item(self) -> dict | None:
+        return self.db.one(
+            "SELECT * FROM queue WHERE state='pending' AND (copies IS NULL OR completed<copies) "
+            "ORDER BY priority DESC, position LIMIT 1"
+        )
+
+    def overview(self) -> dict:
+        items = self.db.all(
+            "SELECT q.*, f.name AS file_name, f.sha256, f.meta FROM queue q "
+            "JOIN files f ON f.id=q.file_id ORDER BY q.priority DESC, q.position"
+        )
+        seconds = grams = 0.0
+        unlimited = unknown = False
+        for item in items:
+            meta = json.loads(item.pop("meta"))
+            plate = next(p for p in meta["plates"] if p["index"] == item["plate"])
+            item["options"] = json.loads(item["options"])
+            item["print_seconds"], item["weight_g"] = plate["print_seconds"], plate["weight_g"]
+            item["has_thumbnail"] = bool(plate["thumbnail"])
+            item["remaining"] = None if item["copies"] is None else max(0, item["copies"] - item["completed"])
+            if item["state"] in ("done", "held"):
+                continue
+            if item["remaining"] is None:
+                unlimited = True
+                continue
+            unknown = unknown or plate["print_seconds"] is None
+            seconds += (plate["print_seconds"] or 0) * item["remaining"]
+            grams += (plate["weight_g"] or 0) * item["remaining"]
+        upcoming = self.next_item()
+        return {
+            "paused": self.paused,
+            "reason": self.db.get_setting("queue_reason"),
+            "plate_clear": self.control.plate_clear,
+            "items": items,
+            "active": next((i["id"] for i in items if i["state"] == "active"), None),
+            "next": upcoming["id"] if upcoming else None,
+            "remaining_seconds": seconds,
+            "remaining_grams": round(grams, 1),
+            "has_unlimited": unlimited,
+            "estimate_incomplete": unknown,
+            "transfer": self.transfer,
+        }
+
+    # -- submission ----------------------------------------------------------
+    def preflight(self, file_id: int, plate_index: int, options: dict) -> dict:
+        row = self.library.get(file_id)
+        plate = self.library.plate(row, plate_index)
+        status = self.manager.status()
+        telemetry = status["telemetry"]
+        errors, warnings = check_plate(self.db, plate, telemetry, options)
+        if not status["connected"]:
+            errors.append("Printer is not connected")
+        else:
+            if telemetry["gcode_state"] not in IDLE_STATES:
+                errors.append(f"Printer is {telemetry['gcode_state'] or 'not reporting its state'}")
+            if telemetry["developer_mode"] is False:
+                errors.append("Developer Mode is off, so the printer will reject commands")
+            if telemetry["sdcard"] is False:
+                errors.append("No microSD card in the printer")
+        if self.monitor.open_print():
+            errors.append("Another print is already being started or tracked")
+        nozzle, source = installed_nozzle(self.db, telemetry)
+        return {"errors": errors, "warnings": warnings, "plate_clear": self.control.plate_clear,
+                "nozzle": nozzle, "nozzle_source": source}
+
+    def start(self, file_id: int, plate_index: int, options: dict, *, plate_confirmed: bool = False,
+              accept_warnings: bool = False, queue_id: int | None = None) -> int:
+        """Upload, verify and start one copy. Returns the print record id."""
+        if not self._start_lock.acquire(blocking=False):
+            raise Refused("A print is already being submitted")
+        try:
+            options = {**DEFAULT_OPTIONS, **options}
+            report = self.preflight(file_id, plate_index, options)
+            if report["errors"]:
+                raise Refused("; ".join(report["errors"]))
+            if not (self.control.plate_clear or plate_confirmed):
+                raise NeedsConfirmation("Confirm that the build plate is empty before printing.")
+            if report["warnings"] and not accept_warnings:
+                raise NeedsConfirmation(" ".join(report["warnings"]) + " Print anyway?")
+            return self._submit(file_id, plate_index, options, queue_id)
+        finally:
+            self.transfer = None
+            self._start_lock.release()
+
+    def _submit(self, file_id: int, plate_index: int, options: dict, queue_id: int | None) -> int:
+        row = self.library.get(file_id)
+        plate = self.library.plate(row, plate_index)
+        self.library.verify_integrity(row)
+        remote = self.library.remote_name(row)
+        storage = self.manager.storage
+        if storage is None:
+            raise Refused("Printer is not connected")
+
+        def progress(sent: int, total: int) -> None:
+            self.transfer = {"name": row["name"], "sent": sent, "total": total}
+
+        try:
+            storage.upload(self.library.path_of(row), remote, progress)
+        except StorageError as exc:
+            raise Refused(str(exc)) from exc
+
+        # The upload can take minutes: look at the printer again before committing.
+        telemetry = self.manager.status()["telemetry"]
+        if not self.manager.connected or telemetry["gcode_state"] not in IDLE_STATES or self.monitor.open_print():
+            raise Refused("The printer's state changed during the upload; nothing was started")
+
+        nozzle = self.db.one("SELECT id FROM nozzles WHERE active=1")
+        job_name = remote.removesuffix(".gcode.3mf")
+        with self.db.transaction():
+            self.db.set_setting("plate_clear", False)
+            self.db.set_setting("stop_requested", False)
+            print_id = self.db.insert(
+                "prints", file_id=file_id, plate=plate_index, queue_id=queue_id, name=job_name,
+                state="starting", source="studio", simulated=int(self.manager.simulated),
+                started_at=time.time(), filament_g=plate["weight_g"],
+                nozzle_id=nozzle["id"] if nozzle else None,
+            )
+            if queue_id:
+                self.db.update("queue", queue_id, state="active")
+
+        use_ams, mapping = resolve_mapping(plate, telemetry, options)
+        payload = commands.project_file(
+            remote, plate_index, row["md5"], job_name,
+            bed_levelling=options["bed_levelling"], flow_cali=options["flow_cali"],
+            vibration_cali=options["vibration_cali"], timelapse=options["timelapse"],
+            use_ams=use_ams, ams_mapping=mapping,
+        )
+        result = self.manager.send(payload, timeout=15.0)
+        self.db.insert("commands", ts=time.time(), action=f"Print {row['name']}",
+                       payload=json.dumps(payload), status=result.status, detail=result.detail)
+        if result.status in ("rejected", "not_sent"):
+            # Definitely not started, so the plate is still as the user left it.
+            with self.db.transaction():
+                self.db.update("prints", print_id, state="cancelled", ended_at=time.time(),
+                               duration_s=0, error=result.detail)
+                self.db.set_setting("plate_clear", True)
+                if queue_id:
+                    self.db.update("queue", queue_id, state="pending")
+            self.set_paused(True, result.detail)
+            raise Refused(result.detail or "The printer did not accept the print")
+        self.monitor.notify("print", "info", f"Sent {row['name']} (plate {plate_index}) to the printer")
+        return print_id
+
+    # -- engine --------------------------------------------------------------
+    def tick(self) -> None:
+        """Start the next queued copy if, and only if, every condition holds."""
+        if self.paused or not self.control.plate_clear or self.monitor.open_print():
+            return
+        status = self.manager.status()
+        if not status["connected"] or status["telemetry"]["gcode_state"] not in IDLE_STATES:
+            return
+        item = self.next_item()
+        if not item:
+            return
+        try:
+            # Warnings are not auto-accepted unless the user accepted them for this item.
+            options = json.loads(item["options"])
+            self.start(item["file_id"], item["plate"], options, queue_id=item["id"],
+                       accept_warnings=bool(options.get("accept_warnings")))
+        except (Refused, NeedsConfirmation, KeyError) as exc:
+            self.set_paused(True, str(exc))
+            self.monitor.notify("queue", "warning", f"Queue paused: {exc}")
+
+    def _print_finished(self, record: dict) -> None:
+        item = self.db.one("SELECT * FROM queue WHERE id=?", (record["queue_id"] or -1,))
+        outcome = record["state"]
+        if item:
+            completed = item["completed"] + (outcome == "success")
+            failed = item["failed"] + (outcome == "failed")
+            done = item["copies"] is not None and completed >= item["copies"]
+            self.db.update("queue", item["id"], completed=completed, failed=failed,
+                           state="done" if done else "pending")
+        if outcome != "success":
+            if not self.paused:
+                self.set_paused(True, f"Last print {outcome}; check the printer, then resume")
+        if not self.paused and self.next_item():
+            self.monitor.notify("queue", "warning", "Queue is waiting: clear the build plate and confirm")
+
+    def confirm_plate_clear(self) -> None:
+        status = self.manager.status()
+        if status["connected"] and status["telemetry"]["busy"]:
+            raise Refused("The printer is still busy")
+        if self.monitor.open_print():
+            raise Refused("A print is still being tracked")
+        self.control.set_plate_clear(True)
