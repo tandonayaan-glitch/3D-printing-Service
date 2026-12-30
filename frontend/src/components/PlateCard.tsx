@@ -33,7 +33,7 @@ export function PlateCard({ file, plate }: { file: LibraryFile; plate: Plate }) 
   const missing = [...new Set(plate.filaments.map((f) => f.material).filter((m): m is string => !!m && !loaded.has(m.toUpperCase())))];
 
   return (
-    <section className="rounded-[10px] border border-line">
+    <section className="rounded-[22px] border border-line">
       <div className="flex flex-col gap-3 p-3 sm:flex-row">
         <Thumb file={file} plate={plate} className="h-32 w-full shrink-0 sm:w-32" />
         <div className="min-w-0 flex-1 text-[13px]">

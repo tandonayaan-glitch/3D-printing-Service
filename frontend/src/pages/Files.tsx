@@ -149,7 +149,7 @@ export default function Library() {
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-3">
           {files.map((f) => (
             <li key={f.id}>
-              <button className="group flex w-full cursor-pointer flex-col overflow-hidden rounded-[10px] border border-line bg-panel text-left transition-colors hover:border-line-strong" onClick={() => setOpen(f.id)}>
+              <button className="group flex w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border border-line bg-panel text-left transition-colors hover:border-line-strong" onClick={() => setOpen(f.id)}>
                 <span className="relative block w-full">
                   <Thumb file={f} plate={f.meta.plates[0]} className="aspect-[4/3] w-full !rounded-none" />
                   <span className="absolute bottom-2 left-2 flex -space-x-1">{colours(f).map((c, i) => <i key={i} className="h-3.5 w-3.5 rounded-full border-2 border-panel" style={{ background: c ?? 'var(--line-strong)' }} />)}</span>

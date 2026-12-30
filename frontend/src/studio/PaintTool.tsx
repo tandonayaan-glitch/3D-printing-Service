@@ -312,7 +312,7 @@ export default function PaintTool() {
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-line bg-panel">
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-panel">
         <div className="flex flex-wrap items-center gap-1 border-b border-line p-1.5">
           {TOOLS.map(([id, label, Icon, key]) => (
             <button key={id} className={tool === id ? 'btn-primary' : 'btn-ghost'} aria-pressed={tool === id} title={`${label} (${key})`} onClick={() => setTool(id)}>

@@ -107,6 +107,21 @@ class AuthService:
                 password_hash=_hasher.hash(password), created_at=time.time(),
             )
 
+    def set_admin(self, username: str, password: str) -> None:
+        """Create or replace the administrator. Only for someone at the server itself."""
+        username = username.strip()
+        if not 1 <= len(username) <= 64:
+            raise ValueError("Username must be 1-64 characters")
+        self.check_password_policy(password)
+        with self.db.transaction():
+            if self.is_configured():
+                self.db.execute("UPDATE users SET username=?, password_hash=? WHERE id=1",
+                                (username, _hasher.hash(password)))
+                self.db.execute("DELETE FROM sessions")
+            else:
+                self.db.insert("users", id=1, username=username,
+                               password_hash=_hasher.hash(password), created_at=time.time())
+
     def verify(self, username: str, password: str) -> bool:
         user = self.db.one("SELECT * FROM users WHERE id=1")
         stored = user["password_hash"] if user else _DUMMY_HASH

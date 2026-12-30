@@ -99,6 +99,23 @@ ESP32-S3 (telemetry and basic controls only; never run on a board):
 A self-contained demo of the interface with fake data:
 `cd frontend && python3 demo/build.py`, then open `demo/dist/a1-studio-demo.html`.
 
+## Reach it from anywhere
+
+Use a private network such as [Tailscale](https://tailscale.com/download) instead
+of putting A1 Studio on a public address. Install it on the computer running
+A1 Studio and on your phone, sign in to both with the same account, then start
+A1 Studio with the computer's Tailscale name allowed:
+
+```bash
+A1STUDIO_ALLOWED_HOSTS=your-computer.your-tailnet.ts.net python3 run.py --lan
+```
+
+Open `http://your-computer.your-tailnet.ts.net:8000` on the phone and sign in.
+Only your own devices can reach it, and the traffic is encrypted.
+
+A public address would let anyone on the internet try your password, and whoever
+guesses it can heat and move the printer while nobody is there.
+
 ## Keep it private
 
 Never port-forward A1 Studio or the printer to the internet. Traffic between your
@@ -116,7 +133,8 @@ browser and A1 Studio is plain HTTP; on a network you do not trust, keep it on
 | `A1STUDIO_SECURE_COOKIE` | `0` | set `1` when served over HTTPS |
 | `A1STUDIO_MAX_UPLOAD_MB` | `300` | upload limit |
 
-Forgot the password? `python3 run.py --reset-password`. Back up by copying the
+Forgot the password? `python3 run.py --reset-password`. To set or change the
+username too: `python3 run.py --set-account`. Back up by copying the
 data directory (keep it private: it contains the key to the stored access code).
 
 ## Develop and test

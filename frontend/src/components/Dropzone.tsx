@@ -24,7 +24,7 @@ export function Dropzone({ onUploaded, children, className = '' }: { onUploaded:
   const drop = (event: DragEvent) => { event.preventDefault(); setOver(false); void send(Array.from(event.dataTransfer.files)); };
   return (
     <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
-      className={`block cursor-pointer rounded-[10px] border border-dashed text-center transition-colors focus-within:ring-2 focus-within:ring-accent hover:border-accent ${over ? 'border-accent bg-accent/5' : 'border-line-strong'} ${className}`}>
+      className={`block cursor-pointer rounded-[22px] border border-dashed text-center transition-colors focus-within:ring-2 focus-within:ring-accent hover:border-accent ${over ? 'border-accent bg-accent/5' : 'border-line-strong'} ${className}`}>
       {children(busy)}
       <input type="file" accept=".3mf" multiple className="sr-only" aria-label="Upload sliced files" onChange={(e) => { void send(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
     </label>

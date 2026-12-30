@@ -94,10 +94,10 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   options: readonly (readonly [T, ReactNode])[]; value: T; onChange: (value: T) => void; label: string;
 }) {
   return (
-    <div className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-line bg-panel-2 p-0.5" role="tablist" aria-label={label}>
+    <div className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-panel-2 p-0.5" role="tablist" aria-label={label}>
       {options.map(([key, text]) => (
         <button key={String(key)} type="button" role="tab" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium transition-colors ${value === key ? 'bg-panel text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>
+          className={`flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors ${value === key ? 'bg-panel text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>
           {text}
         </button>
       ))}

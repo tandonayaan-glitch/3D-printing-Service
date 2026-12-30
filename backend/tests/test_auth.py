@@ -1,3 +1,5 @@
+import pytest
+
 import time
 
 CREDS = {"username": "admin", "password": "correct-horse-battery"}
@@ -86,3 +88,11 @@ def test_every_api_route_requires_auth(client):
             assert r.status_code == 401 or method != "get", path
             checked += 1
     assert checked > 50
+
+
+def test_account_can_be_set_at_the_server(authed, services):
+    services.auth.set_admin("new-name", "another-long-password")
+    assert services.auth.verify("new-name", "another-long-password")
+    assert authed.get("/api/printer/status").status_code == 401  # old sessions ended
+    with pytest.raises(ValueError):
+        services.auth.set_admin("new-name", "short")

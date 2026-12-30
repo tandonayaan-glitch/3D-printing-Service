@@ -21,6 +21,8 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=settings.port)
     parser.add_argument("--reset-password", action="store_true",
                         help="set a new administrator password from this computer")
+    parser.add_argument("--set-account", action="store_true",
+                        help="create or replace the administrator's username and password")
     parser.add_argument("--tls-cert", help="serve HTTPS with this certificate (PEM)")
     parser.add_argument("--tls-key", help="private key for --tls-cert")
     args = parser.parse_args()
@@ -38,6 +40,19 @@ def main() -> None:
         services.db.execute("DELETE FROM sessions")
         services.close()
         print("Password updated.")
+        return
+
+    if args.set_account:
+        username = input("Username: ")
+        password = getpass.getpass("Password (hidden): ")
+        if getpass.getpass("Repeat password: ") != password:
+            sys.exit("Passwords do not match")
+        try:
+            services.auth.set_admin(username, password)
+        except ValueError as exc:
+            sys.exit(str(exc))
+        services.close()
+        print("Account saved. Other sessions were signed out.")
         return
 
     print(f"A1 Studio on http://{'<this computer>' if host == '0.0.0.0' else host}:{args.port}")
