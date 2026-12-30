@@ -178,3 +178,13 @@ def test_queue_reorder_remove_and_file_delete(authed, services, sim, add_file):
     authed.delete(f"/api/queue/{second}")
     assert authed.delete(f"/api/files/{f['id']}").status_code == 200
     assert authed.get("/api/analytics?simulated=true").status_code == 200
+
+
+def test_next_job_includes_remaining_copies_of_the_running_one(services, sim, add_file):
+    item = services.jobs.add(add_file()["id"], 1, copies=2)
+    services.jobs.set_paused(False)
+    clear_and_tick(services)
+    assert services.jobs.overview()["next"] == item
+    finish(services, sim)
+    clear_and_tick(services)
+    assert services.jobs.overview()["next"] is None

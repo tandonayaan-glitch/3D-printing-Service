@@ -28,7 +28,7 @@ export default function Queue() {
       <Card actions={data?.paused
         ? <button className="btn-primary" onClick={() => run('/queue/resume')}>Resume queue</button>
         : <button className="btn" onClick={() => run('/queue/pause')}>Pause queue</button>}
-        title={data?.paused ? 'Queue paused' : live.plate_clear ? 'Queue running' : 'Queue waiting for plate clearance'}>
+        title={data?.paused ? 'Queue paused' : data?.active ? 'Queue printing' : live.plate_clear ? 'Queue running' : 'Queue waiting for plate clearance'}>
         {data?.paused && data.reason && <p className="mb-3 text-sm text-amber-600 dark:text-amber-400">{data.reason}</p>}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label="Current job" value={<span className="text-sm">{name(data?.active ?? null)}</span>} />

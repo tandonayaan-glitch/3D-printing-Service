@@ -138,7 +138,9 @@ class JobService:
             unknown = unknown or plate["print_seconds"] is None
             seconds += (plate["print_seconds"] or 0) * item["remaining"]
             grams += (plate["weight_g"] or 0) * item["remaining"]
-        upcoming = self.next_item()
+        # The running job comes round again if it has copies beyond the current one.
+        upcoming = next((i for i in items if (i["state"] == "pending" and i["remaining"] != 0)
+                         or (i["state"] == "active" and (i["remaining"] is None or i["remaining"] > 1))), None)
         return {
             "paused": self.paused,
             "reason": self.db.get_setting("queue_reason"),
