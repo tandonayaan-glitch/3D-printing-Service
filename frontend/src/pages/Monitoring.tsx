@@ -52,7 +52,7 @@ export default function Monitoring() {
   );
   return (
     <Page title="Monitoring">
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Camera"><CameraView /></Card>
         <Card title={t?.job_name && t.busy ? t.job_name : 'Print status'}>
           <div className="grid grid-cols-3 gap-3">

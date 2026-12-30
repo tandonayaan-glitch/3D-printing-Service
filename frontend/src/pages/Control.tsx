@@ -16,7 +16,7 @@ export default function Control() {
     <Page title="Printer Control">
       {off && <p className="text-sm text-muted">Controls are disabled until the printer is connected.</p>}
       <Unavailable names={['temperature_control', 'fan_control', 'light_control', 'speed_control', 'print_control', 'calibration', 'print_options']} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
         <Card>
           <NumberControl label="Bed temperature" unit="°C" min={0} max={100} actual={t?.bed_temp} target={t?.bed_target}
             presets={[0, 35, 55, 64, 80]} presetKind="bed" defaultValue={0} disabled={!can('temperature_control')}

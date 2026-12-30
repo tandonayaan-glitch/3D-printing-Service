@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
@@ -57,8 +57,12 @@ export function NumberControl(props: Props) {
           </span>
         )}
       </div>
-      <input type="range" className="my-2 w-full" min={min} max={max} step={step} aria-label={`${label} slider`}
-        value={Number.isFinite(number) ? number : min} disabled={disabled} onChange={(e) => set(e.target.value)} />
+      <div className="mt-3 mb-3">
+        <input type="range" className="slider" min={min} max={max} step={step} aria-label={`${label} slider`}
+          style={{ '--fill': `${Math.min(100, Math.max(0, (((Number.isFinite(number) ? number : min) - min) / (max - min)) * 100))}%` } as CSSProperties}
+          value={Number.isFinite(number) ? number : min} disabled={disabled} onChange={(e) => set(e.target.value)} />
+        <div className="flex justify-between text-[11px] tabular-nums text-muted"><span>{min} {unit}</span><span>{max} {unit}</span></div>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn w-9" onClick={() => bump(-1)} disabled={disabled} aria-label={`Decrease ${label}`}>−</button>
         <input className="field w-24 text-right tabular-nums" inputMode="decimal" aria-label={label} value={draft}

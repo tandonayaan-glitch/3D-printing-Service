@@ -1,4 +1,4 @@
-import { Card, Empty, Page, PlateBanner, Stat } from '../components/ui';
+import { Card, Empty, Page, PlateBanner, Progress, Stat } from '../components/ui';
 import { duration } from '../lib/format';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
@@ -25,6 +25,17 @@ export default function Queue() {
   return (
     <Page title="Print Queue">
       <PlateBanner />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[['Add', 'Put a plate in the queue from Upload or Library. Choose a number of copies, or repeat forever.'],
+          ['Resume', 'The queue starts paused. Press Resume queue when you want it to run.'],
+          ['Clear the plate', 'After each print, remove the part and confirm. That confirmation starts the next copy.'],
+          ['If something fails', 'A failed, stopped or unclear print pauses the queue until you resume it.']].map(([title, text], i) => (
+          <div key={title} className="tile flex gap-3">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent/15 font-bold text-accent">{i + 1}</span>
+            <div><div className="text-sm font-semibold">{title}</div><p className="text-xs text-muted">{text}</p></div>
+          </div>
+        ))}
+      </div>
       <Card actions={data?.paused
         ? <button className="btn-primary" onClick={() => run('/queue/resume')}>Resume queue</button>
         : <button className="btn" onClick={() => run('/queue/pause')}>Pause queue</button>}
@@ -48,6 +59,7 @@ export default function Queue() {
             <div className="text-muted">
               {item.state} · {item.completed} done{item.failed > 0 && `, ${item.failed} failed`} · {item.remaining === null ? 'repeats forever' : `${item.remaining} remaining`} · {duration(item.print_seconds)} each
             </div>
+            {item.copies !== null && <div className="mt-2 max-w-md"><Progress percent={(100 * item.completed) / item.copies} /></div>}
           </div>
           <label>Copies <input key={`${item.copies}`} className="field w-16 text-right" defaultValue={item.copies ?? '∞'}
             onBlur={(e) => setCopies(item, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>

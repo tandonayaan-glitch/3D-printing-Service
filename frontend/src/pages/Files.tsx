@@ -97,7 +97,7 @@ export function Upload() {
       <PlateBanner />
       <Unavailable names={['file_upload', 'print_start']} />
       <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
-        className={`card block cursor-pointer !border-2 !border-dashed py-10 text-center ${over ? '!border-accent' : ''}`}>
+        className={`card block cursor-pointer !border-2 !border-dashed py-20 text-center transition hover:!border-accent ${over ? '!border-accent' : ''}`}>
         <div className="font-semibold">{busy ? 'Reading file…' : 'Drop sliced .gcode.3mf files here, or click to choose'}</div>
         <p className="mt-1 text-sm text-muted">In Bambu Studio or OrcaSlicer: slice, then “Export plate sliced file”. The file is stored and sent unmodified.</p>
         <input type="file" accept=".3mf" multiple className="sr-only" onChange={(e) => { send(e.target.files); e.target.value = ''; }} />

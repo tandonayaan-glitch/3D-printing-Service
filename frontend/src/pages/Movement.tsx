@@ -52,7 +52,7 @@ export default function Movement() {
         <span className="text-muted">The A1 does not report its position, so none is shown.</span>
         <span className="ml-auto font-medium">{busy ? `Moving… ${live.motion_busy.toFixed(1)} s` : 'Ready'}</span>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Jog">
           <div className="label mb-1">Increment (mm)</div>
           <div className="mb-3 flex flex-wrap items-center gap-1.5">

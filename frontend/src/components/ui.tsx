@@ -8,7 +8,7 @@ export function Card({ title, actions, children, className = '' }: {
     <section className={`card ${className}`}>
       {(title || actions) && (
         <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{title}</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
           <div className="flex flex-wrap gap-2">{actions}</div>
         </header>
       )}
@@ -19,17 +19,17 @@ export function Card({ title, actions, children, className = '' }: {
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <div className="label">{label}</div>
-      <div className="text-xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="text-xs text-muted">{sub}</div>}
+      <div className="mt-0.5 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+      {sub && <div className="truncate text-xs text-muted">{sub}</div>}
     </div>
   );
 }
 
 export const Page = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className="mx-auto max-w-6xl space-y-4">
-    <h1 className="text-xl font-bold">{title}</h1>
+  <div className="mx-auto w-full max-w-[1900px] space-y-5">
+    <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
     {children}
   </div>
 );
@@ -80,8 +80,8 @@ export function PlateBanner() {
 
 export function Progress({ percent }: { percent: number }) {
   return (
-    <div className="h-2 overflow-hidden rounded bg-line" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full bg-accent transition-all" style={{ width: `${Math.min(100, Math.max(0, percent))}%` }} />
+    <div className="h-2.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, Math.max(0, percent))}%`, background: 'linear-gradient(90deg, var(--accent), var(--accent-2))' }} />
     </div>
   );
 }
@@ -96,7 +96,7 @@ export function CameraView() {
   if (live.status.connected && capability && !capability.available) return <Empty>{capability.reason}</Empty>;
   return (
     <div>
-      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-black">
+      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-xl border border-line bg-black">
         {on && !failed ? (
           <img key={attempt} src={`/api/camera/stream?n=${attempt}`} alt="Printer camera"
             className="h-full w-full object-contain" onError={() => setFailed(true)} />
@@ -110,6 +110,24 @@ export function CameraView() {
           <button className="btn" onClick={() => { setFailed(false); setOn(true); setAttempt((n) => n + 1); }}>Reconnect</button>
           <button className="btn" onClick={() => setOn(!on)}>{on ? 'Stop' : 'Start'}</button>
         </span>
+      </div>
+    </div>
+  );
+}
+
+/** Circular progress with the percentage in the middle. */
+export function Ring({ percent, label }: { percent: number; label: string }) {
+  const clamped = Math.min(100, Math.max(0, percent));
+  return (
+    <div className="relative grid h-40 w-40 shrink-0 place-items-center" role="img" aria-label={`${label} ${clamped}%`}>
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" strokeWidth="10" />
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round"
+          strokeDasharray={`${(clamped / 100) * 326.7} 326.7`} className="transition-all duration-700" />
+      </svg>
+      <div className="absolute text-center">
+        <div className="text-3xl font-bold tabular-nums">{clamped}%</div>
+        <div className="label">{label}</div>
       </div>
     </div>
   );
