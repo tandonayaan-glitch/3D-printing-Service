@@ -165,3 +165,66 @@ def test_classification_and_settings_validation(services):
     for bad in ({"max_attempts": 99}, {"approved_codes": ["rm -rf"]}, {"retry_delay_s": 1}):
         with pytest.raises(ValueError):
             services.recovery.save_settings(bad)
+
+
+# -- second review ----------------------------------------------------------
+def test_repeated_idle_reports_do_not_flap(services, sim, printing):
+    outage(sim, gcode_state="IDLE", subtask_name="")
+    before = len(states(services))
+    for _ in range(5):
+        report(sim)
+    assert len(states(services)) == before
+
+
+def test_unrecoverable_while_idle_is_closed(services, sim, printing):
+    outage(sim, gcode_state="IDLE", subtask_name="", print_error=0x0300400D)
+    assert services.db.one("SELECT state FROM prints")["state"] == "failed"
+    assert printing.overview()["state"] == "IDLE" and services.control.pending_reason() is None
+
+
+def test_reconnect_button_counts_as_a_gap(services, sim, printing):
+    services.connect()
+    services.manager.link.publish({"pushing": {"command": "pushall"}})
+    assert printing.session()["state"] == "WAITING_FOR_CONFIRMATION"
+    assert services.db.one("SELECT state FROM prints")["state"] == "printing"
+
+
+def test_connection_can_be_changed_during_an_interrupted_print(services, sim, printing):
+    outage(sim, gcode_state="IDLE", subtask_name="")
+    services.select_direct()
+
+
+def test_resume_that_leaves_the_printer_paused_times_out(services, sim, printing):
+    pause(sim, error=0x03008000)
+    sim.silent = True
+    real = services.manager.send
+    services.manager.send = lambda p, timeout=5.0: real(p, timeout=0.05)
+    printing.resume(True)
+    assert printing.session()["state"] == "RESUMING"
+    services.db.execute("UPDATE recovery_sessions SET updated_at=?", (time.time() - 60,))
+    printing.tick()
+    assert printing.session()["state"] == "WAITING_FOR_CONFIRMATION"
+
+
+def test_resume_waits_without_holding_the_lock(services, sim, printing):
+    import threading
+
+    pause(sim, error=0x03008000)
+    free = []
+    real = services.control.resume
+
+    def probe():
+        got = services.monitor._lock.acquire(timeout=1)
+        free.append(got)
+        if got:
+            services.monitor._lock.release()
+
+    def check():
+        thread = threading.Thread(target=probe)
+        thread.start()
+        thread.join()
+        return real()
+
+    services.control.resume = check
+    printing.resume(True)
+    assert free == [True]

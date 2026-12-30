@@ -103,7 +103,7 @@ config is stored in the `settings` table with the access code encrypted by
 ## D. History and decisions
 
 - Session 1, in order: core application; safety review (10 holes fixed);
-  one-command install; gateway system; Smart Recovery.
+  one-command install; gateway system; Smart Recovery; second review (8 fixes).
 - Protocol facts and decisions: RESEARCH.md. Gateways: GATEWAY_ARCHITECTURE.md.
 - Bugs fixed: stale telemetry trusted after reconnect; console could change modes
   mid-print; manual moves possible while a print was starting; stale job name

@@ -19,6 +19,7 @@
 #include "esp_websocket_client.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "mqtt_client.h"
 #include "nvs.h"
@@ -43,6 +44,7 @@ static volatile bool printer_connected;
 static volatile bool developer_mode = true;
 static char report_topic[64], request_topic[64];
 static char *report_buffer;
+static QueueHandle_t outbox;
 
 /* ---------------------------------------------------------------- settings */
 static const struct { const char *key; char *value; size_t size; } FIELDS[] = {
@@ -85,18 +87,32 @@ static bool server_url_ok(const char *url)
 }
 
 /* ------------------------------------------------------------ to A1 Studio */
-static void ws_send(const char *text)
+/*
+ * The MQTT task holds the MQTT lock in its handlers and the websocket task holds
+ * its own while forwarding commands. Sending only from a third task keeps the two
+ * locks from ever being taken in opposite orders.
+ */
+static void ws_send_owned(char *text)
 {
-    if (ws && esp_websocket_client_is_connected(ws)) {
-        esp_websocket_client_send_text(ws, text, strlen(text), pdMS_TO_TICKS(5000));
+    if (!text) return;
+    if (!outbox || xQueueSend(outbox, &text, 0) != pdTRUE) free(text);
+}
+
+static void sender_task(void *arg)
+{
+    char *text;
+    for (;;) {
+        if (xQueueReceive(outbox, &text, portMAX_DELAY) != pdTRUE) continue;
+        if (ws && esp_websocket_client_is_connected(ws)) {
+            esp_websocket_client_send_text(ws, text, strlen(text), pdMS_TO_TICKS(5000));
+        }
+        free(text);
     }
 }
 
 static void ws_send_json(cJSON *message)
 {
-    char *text = cJSON_PrintUnformatted(message);
-    if (text) ws_send(text);
-    free(text);
+    ws_send_owned(cJSON_PrintUnformatted(message));
     cJSON_Delete(message);
 }
 
@@ -236,8 +252,7 @@ static void forward_report(const char *json, size_t length)
     memcpy(wrapped, prefix, head);
     memcpy(wrapped + head, json, length);
     memcpy(wrapped + head + length, "}", 2);
-    ws_send(wrapped);
-    free(wrapped);
+    ws_send_owned(wrapped);
 }
 
 static void mqtt_event(void *arg, esp_event_base_t base, int32_t event_id, void *event_data)
@@ -290,6 +305,8 @@ static void start_links(void)
     ws = esp_websocket_client_init(&ws_cfg);
     esp_websocket_register_events(ws, WEBSOCKET_EVENT_ANY, websocket_event, NULL);
 
+    outbox = xQueueCreate(16, sizeof(char *));
+    xTaskCreate(sender_task, "a1gw_send", 6144, NULL, 5, NULL);
     esp_websocket_client_start(ws);
     esp_mqtt_client_start(mqtt);
 }

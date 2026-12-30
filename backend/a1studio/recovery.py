@@ -35,6 +35,7 @@ POWER_PROTECTION_PREFIX = "0300-4100-0001"  # Bambu: power failure protection tr
 DEFAULTS = {"auto_reconnect": True, "auto_resume": False, "approved_codes": [], "max_attempts": 2,
             "retry_delay_s": 60, "recovery_window_min": 60, "notify": True}
 FRESH_SECONDS = 120
+RESUME_TIMEOUT = 30
 
 
 def classify_pause(stage: int | None, codes: list[str], approved: list[str]) -> tuple[str, str]:
@@ -55,7 +56,8 @@ def classify_pause(stage: int | None, codes: list[str], approved: list[str]) -> 
 class RecoveryService:
     def __init__(self, db: Database, manager: PrinterManager, monitor: Monitor, control: ControlService):
         self.db, self.manager, self.monitor, self.control = db, manager, monitor, control
-        self._lock = threading.RLock()
+        # One lock for both: each calls into the other.
+        self._lock = monitor._lock
         self._resume_after: float | None = None
         self._stale_noted = False
         self._last_saved = 0.0
@@ -81,6 +83,10 @@ class RecoveryService:
         return merged
 
     def session(self) -> dict | None:
+        with self._lock:
+            return self._session()
+
+    def _session(self) -> dict | None:
         record = self.monitor.open_print()
         if not record:
             return None
@@ -118,13 +124,16 @@ class RecoveryService:
 
     # -- hooks -----------------------------------------------------------------
     def restarted(self) -> None:
-        """A1 Studio was not watching: treat the open print as interrupted."""
+        self.interrupted("backend_restart", "A1 Studio restarted while a print was tracked")
+
+    def interrupted(self, cause: str, message: str) -> None:
+        """We were not watching: treat the open print as interrupted."""
         with self._lock:
             session = self.session()
-            if session:
-                self._move(session, "INTERRUPTED", "A1 Studio restarted while a print was tracked",
-                           gap=1, interrupted_at=session["interrupted_at"] or time.time(),
-                           interruption="backend_restart")
+            if session and not session["gap"]:
+                self._resume_after = None
+                self._move(session, "INTERRUPTED", message, gap=1,
+                           interrupted_at=time.time(), interruption=cause)
 
     def holds(self, record: dict) -> bool:
         """An idle printer after a gap may be waiting for the user to resume."""
@@ -185,7 +194,11 @@ class RecoveryService:
             self._move(session, "INTERRUPTED", "The printer reports its power failure protection triggered",
                        level="error", interruption="power", interrupted_at=time.time())
 
-        if after_gap:
+        if (after_gap and state == "IDLE" and same_job and RESUME_FAILED_CODE not in codes
+                and session["state"] == "WAITING_FOR_CONFIRMATION"):
+            return  # nothing has changed since the last report
+
+        if after_gap and session["state"] != "UNRECOVERABLE":
             self._move(session, "CHECKING_RECOVERY", "Printer is reachable; reading its real state")
 
         if not same_job:
@@ -211,6 +224,9 @@ class RecoveryService:
                            "Check the printer's screen. If it offers to resume the print, choose Resume there.",
                            level="warning")
         self._snapshot(session, telemetry)
+        if session["state"] == "UNRECOVERABLE" and state in ("IDLE", "FINISH", "FAILED"):
+            # Nothing left to wait for: close the record so nothing stays blocked.
+            self.monitor.abandon(record, "Could not be recovered")
 
     def _running(self, session: dict, state: str, after_gap: bool) -> None:
         if after_gap:
@@ -265,6 +281,7 @@ class RecoveryService:
 
     # -- timed work (background thread only: resume blocks on the printer) --------
     def tick(self) -> None:
+        resume_print = None
         with self._lock:
             session = self.session()
             if not session:
@@ -288,11 +305,18 @@ class RecoveryService:
                 self.manager.request_full_report()
             elif fresh:
                 self._stale_noted = False
+            if (session["state"] == "RESUMING" and self.manager.state.gcode_state == "PAUSE"
+                    and time.time() - session["updated_at"] > RESUME_TIMEOUT):
+                self._move(session, "WAITING_FOR_CONFIRMATION",
+                           "Still paused after resuming. Check the printer.", level="error")
             if self._resume_after and time.monotonic() >= self._resume_after:
                 self._resume_after = None
-                self._auto_resume(session, settings, fresh)
+                if self._auto_resume(session, settings, fresh):
+                    resume_print = session
+        if resume_print:
+            self._resume(resume_print)  # outside the lock: it waits for the printer
 
-    def _auto_resume(self, session: dict, settings: dict, fresh: bool) -> None:
+    def _auto_resume(self, session: dict, settings: dict, fresh: bool) -> bool:
         telemetry = self.manager.state.snapshot()
         stage = self.manager.state.raw.get("stg_cur")
         verdict, why = classify_pause(int(stage) if stage is not None else None,
@@ -302,16 +326,20 @@ class RecoveryService:
                 and session["state"] == "RECOVERY_AVAILABLE" and session["attempts"] < settings["max_attempts"]):
             self._move(session, "WAITING_FOR_CONFIRMATION",
                        "Automatic resume was cancelled because conditions changed", level="warning")
-            return
+            return False
         self._move(session, "RESUMING", f"Automatic resume, attempt {session['attempts'] + 1}: {why}",
                    attempts=session["attempts"] + 1)
-        self._resume(session)
+        return True
 
     def _resume(self, session: dict) -> None:
+        """Must be called without the lock held."""
         try:
             self.control.resume()
         except Refused as exc:
-            self._move(session, "RECOVERY_FAILED", f"Resume was not accepted: {exc}", level="error")
+            with self._lock:
+                current = self.session()
+                if current and current["state"] == "RESUMING":
+                    self._move(current, "RECOVERY_FAILED", f"Resume was not accepted: {exc}", level="error")
 
     # -- user actions --------------------------------------------------------------
     def resume(self, confirm: bool = False) -> None:
@@ -326,7 +354,7 @@ class RecoveryService:
                 )
             self._resume_after = None
             self._move(session, "RESUMING", "Resume requested by you")
-            self._resume(session)
+        self._resume(session)
 
     def abandon(self, confirm: bool = False) -> None:
         with self._lock:

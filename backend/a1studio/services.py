@@ -147,8 +147,7 @@ class Services:
         return (self.db.get_setting("connection") or {}).get("gateway")
 
     def _require_switchable(self) -> None:
-        record = self.monitor.open_print()
-        if self.control.pending_reason() or (record and record["state"] == "starting"):
+        if self.jobs._pending_reason():
             raise Refused("A print is being started; switch connection once it is running")
 
     def select_gateway(self, gateway_id: str) -> None:
@@ -166,11 +165,19 @@ class Services:
             self.manager.detach()
 
     def remove_gateway(self, gateway_id: str) -> None:
-        if self.selected_gateway() == gateway_id:
-            self.select_direct()
+        # Revoking access must never be blocked by what the printer is doing.
+        selected = self.selected_gateway() == gateway_id
         self.gateways.remove(gateway_id)
+        if selected:
+            self.db.set_setting("connection", None)
+            if self.db.get_setting("printer"):
+                self.connect()
+            else:
+                self.manager.detach()
 
     def connect(self) -> None:
+        # Whatever happens to a tracked print while the link is replaced is unseen.
+        self.recovery.interrupted("reconnected", "The printer connection was re-established")
         gateway_id = self.selected_gateway()
         if gateway_id:
             self.control.set_plate_clear(False)

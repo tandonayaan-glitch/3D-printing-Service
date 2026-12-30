@@ -90,6 +90,11 @@ class SessionHub:
         previous = self.sessions.get(session.gateway_id)
         if previous:
             previous.close()
+            del self.sessions[session.gateway_id]
+            link = self.links.get(session.gateway_id)
+            if link:
+                # Drop cached telemetry: the old socket may have missed changes.
+                link.gateway_gone()
         self.sessions[session.gateway_id] = session
         return previous
 

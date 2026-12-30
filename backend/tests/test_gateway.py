@@ -187,3 +187,19 @@ def test_server_url_and_discovery_rules():
               b"USN: 03900A000000001\r\nDevModel.bambu.com: N2S\r\n\r\n")
     assert parse(packet, "192.168.1.9")["serial"] == "03900A000000001"
     assert parse(b"NOTIFY * HTTP/1.1\r\nNT: other\r\n", "1.2.3.4") is None
+
+
+def test_replaced_session_drops_cached_telemetry(services):
+    from a1studio.gatewayhub.sessions import GatewayLink, GatewaySession
+
+    class Loop:
+        def is_closed(self):
+            return True
+
+    seen = []
+    link = GatewayLink(services.sessions, "gw-x", "X")
+    services.sessions.add(GatewaySession("gw-x", None, Loop(), ""))
+    link.start(lambda _: None, lambda connected, error: seen.append(connected))
+    seen.clear()
+    services.sessions.add(GatewaySession("gw-x", None, Loop(), ""))
+    assert seen == [False]
