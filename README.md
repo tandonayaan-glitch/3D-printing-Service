@@ -45,6 +45,13 @@ history, analytics, maintenance reminders; a guarded G-code console.
 
 Every copy waits for you to confirm the build plate is clear.
 
+It can reach the printer directly or through a small **gateway** on a Raspberry
+Pi, any Linux box, an Android phone (Termux) or an ESP32-S3 — see
+[GATEWAY_ARCHITECTURE.md](GATEWAY_ARCHITECTURE.md). **Smart Recovery** tracks
+interruptions and guides the printer's own power-loss recovery.
+
+What is deliberately not done or not possible: [restrictions.md](restrictions.md).
+
 ## Keep it private
 
 Never port-forward A1 Studio or the printer to the internet. Traffic between your

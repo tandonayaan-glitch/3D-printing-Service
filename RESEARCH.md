@@ -81,6 +81,48 @@ header comments. Tested with synthetic archives only — **try a real export**.
 - No position display, no bed ejection.
 - Charts are small hand-written SVG to avoid a chart dependency.
 
+## ESP32 feasibility
+
+A search turned up community projects running Bambu LAN MQTT/TLS on the ESP32-S3
+(e.g. [BambuHelper](https://github.com/konstantint/BambuHelper), reporting about
+85 KB per MQTT TLS connection) and a
+[proxy gateway](https://github.com/neyako/BambuTagger-Gateway) using an S3 with
+8 MB PSRAM. Their code was not reviewed or run here.
+
+| Capability | Classification | Built? |
+|---|---|---|
+| Connection test, telemetry, temperatures, status, progress, errors | fully possible | yes (untested on hardware) |
+| Basic commands, light, fan, speed, XYZ, extruder (all small MQTT messages) | fully possible | yes (allowlisted, untested) |
+| FTPS upload / print start | experimental (implicit FTPS, TLS session reuse, streaming large files) | no |
+| Large downloads | not practical | no |
+| Camera relay (JPEG frames of up to hundreds of KB over a second TLS link) | possible with limitations at best | no |
+| Firmware size measured | 0.93 MB, ESP-IDF 5.4, esp32s3 | |
+
+ESP-IDF was chosen over Arduino for `esp-tls` common-name override (needed to
+verify the printer by serial number) and control of PSRAM allocation.
+
+## Gateway transport decision
+
+An outbound websocket (TLS when not on a LAN) with a bearer token from one-time
+pairing. Chosen over an MQTT broker (another service to run and secure) and over
+A1 Studio calling into the gateway (needs open ports).
+
+## Power-loss recovery and interruptions
+
+| Fact | Source |
+|---|---|
+| The A1 has firmware power-loss recovery, on by default, and offers resume on its screen after power returns | community forum reports (mixed reliability) |
+| `0300-400D` = "Resume failed after power loss." | Bambu HMS text bundled in ha-bambulab |
+| HMS `0300-4100-0001-0001` = voltage unstable, power failure protection triggered | same |
+| `0300-8000` = "paused for unknown reason, you can select Resume" | same |
+| Studio resumes with `print.resume`; some HMS dialogs add `err` and `job_id` | `DeviceManager.cpp` |
+| What MQTT reports after a reboot, and whether power-loss resume can be triggered remotely | **unknown**; no source found |
+
+Therefore: power-loss resume is left to the printer's screen; A1 Studio detects,
+waits and reports. Reboot detection is inferred (printer idle although a print
+was tracked). Sources: [forum: continue after power off](https://forum.bambulab.com/t/continue-printing-after-power-off/123516),
+[forum: resume failed](https://forum.bambulab.com/t/resume-failed-after-power-outage/180920).
+
 ## Bed clearing (future)
 
 The A1 cannot clear its plate by itself. Third-party swap systems exist for the

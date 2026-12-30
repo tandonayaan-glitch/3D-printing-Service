@@ -44,3 +44,11 @@ Preparation: LAN Only + Developer Mode on, microSD inserted, plate empty.
 - [ ] Speed modes; M220; M221; calibration
 
 Record firmware version and results in `info.md`.
+
+## 8. Gateways and recovery (after sections 1-6 pass)
+- [ ] Pair a Linux or Termux gateway; repeat sections 1, 2 and one small print
+- [ ] ESP32-S3: flash, configure, check telemetry and the light
+- [ ] During a print, turn your router off for a minute: the print should continue
+- [ ] Power loss (only if you choose to, on a throwaway part): note what the
+      printer screen offers and what A1 Studio's Recovery history shows
+- [ ] Pause from the printer screen: note the stage and any code shown

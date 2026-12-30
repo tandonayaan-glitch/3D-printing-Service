@@ -32,3 +32,15 @@ Each was skipped or limited as described; everything else was built.
 | Automatic failover | Could act on a printer unexpectedly | Manual one-click switch |
 | Docker Compose packaging | Not built (not needed for the systemd install) | Install script |
 | Cloud deployment | You asked for no deployment | LAN; HTTPS flags available |
+
+## Print recovery
+
+| Requested | Why not | What exists instead |
+|---|---|---|
+| Trigger power-loss recovery remotely / resume automatically after power failure | No verified remote method; behaviour after reboot is undocumented | Detect, wait, tell you to confirm on the printer screen |
+| Know for certain that power failed or the printer rebooted | Not reported | Inferred; power-protection and resume-failed codes shown when the printer sends them |
+| A verified list of safely auto-resumable pauses | None could be verified | Auto-resume off, with an empty list you fill in |
+| Camera-based check that the part is intact | Unreliable as a safety signal; not built | You look (live camera available) and confirm |
+| Restart a print from a saved percentage or layer | Unsafe: position, extrusion and state are lost | Never done |
+| Camera-drop detection as an interruption | It says nothing about the print | Ignored deliberately |
+| Recovery for prints while a gateway is offline | Nothing can observe the printer then | Reconciled when it returns |
