@@ -29,7 +29,7 @@ export default function AmsPanel() {
   return (
     <div className="space-y-5">
       <Unavailable names={['filament_change']} />
-      {busy && <p className="tile text-sm text-amber-600 dark:text-amber-400">Slot colours and loading are locked while a print is running.</p>}
+      {busy && <p className="tile text-sm text-warning">Slot colours and loading are locked while a print is running.</p>}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {trays.map((tray) => (
           <div key={tray.id} className={`card flex flex-col items-center gap-2 text-center ${editing === tray.id ? '!border-accent' : ''}`}>
@@ -55,8 +55,8 @@ export default function AmsPanel() {
                 {temperature && <span className="ml-2 text-muted">{temperature.nozzle_min}–{temperature.nozzle_max} °C</span>}
               </label>
               <Swatches value={draft.color} onChange={(color) => setDraft({ ...draft, color })} />
-              {draft.material === 'TPU' && chosen.id !== 254 && <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">Bambu advises against soft TPU in the AMS lite.</p>}
-              {draft.material.endsWith('-CF') && <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">Fibre filaments need a hardened steel nozzle.</p>}
+              {draft.material === 'TPU' && chosen.id !== 254 && <p className="mt-2 text-xs text-warning">Bambu advises against soft TPU in the AMS lite.</p>}
+              {draft.material.endsWith('-CF') && <p className="mt-2 text-xs text-warning">Fibre filaments need a hardened steel nozzle.</p>}
               <div className="mt-4 flex gap-2">
                 <button className="btn-primary" onClick={async () => { if (await act('/filament/slot', { tray_id: chosen.id, ...draft }, { success: 'Saved to printer', idempotent: true })) setEditing(null); }}>Save to printer</button>
                 <button className="btn" onClick={() => setEditing(null)}>Cancel</button>

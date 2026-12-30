@@ -1,132 +1,215 @@
-import { Flame, Fan, Gauge, Thermometer, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge, Layers, Lightbulb, ListOrdered, Pause, Play, Printer, Thermometer, Upload, X, type LucideIcon } from 'lucide-react';
+import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Spool } from '../studio/Spool';
-import { CameraView, Card, Page, PlateBanner, Ring, Stat } from '../components/ui';
-import { duration, value } from '../lib/format';
+import { Sparkline } from '../components/charts';
+import { PrinterArt } from '../components/PrinterArt';
+import { Badge, CameraView, Callout, Card, Empty, Page, PlateBanner, Progress, Skeleton, useCan } from '../components/ui';
+import { duration, value, when } from '../lib/format';
+import { SAMPLE, sampleTrend } from '../lib/sample';
 import { useStore } from '../lib/store';
+import type { AppEvent, PrintRecord, Queue, Telemetry } from '../lib/types';
 import { useData } from '../lib/useData';
-import type { Queue } from '../lib/types';
+import { Spool } from '../studio/Spool';
 
-function Gadget({ icon: Icon, label, reading, sub, fill, tint }: { icon: LucideIcon; label: string; reading: string; sub: string; fill: number; tint: string }) {
+interface Sample { nozzle: number; bed: number }
+
+const open = (to: string, label: string) => <Link className="btn-ghost !h-7 !px-2 text-xs" to={to}>{label}<ArrowUpRight size={13} aria-hidden /></Link>;
+
+function Heater({ icon: Icon, label, actual, target, color, trend }: { icon: LucideIcon; label: string; actual: number | null; target: number | null; color: string; trend: number[] }) {
   return (
-    <div className="card !p-4">
-      <div className="flex items-center justify-between">
-        <span className="label">{label}</span>
-        <span className="grid h-8 w-8 place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint }}><Icon size={17} aria-hidden /></span>
+    <div className="min-w-0">
+      <div className="flex items-center gap-1.5 text-xs text-muted"><Icon size={13} style={{ color }} aria-hidden />{label}</div>
+      <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+        <span className="text-[26px] font-semibold leading-8 tracking-[-0.03em]">{value(actual, '°')}</span>
+        <span className="text-xs text-muted">/ {value(target, '°')}</span>
       </div>
-      <div className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{reading}</div>
-      <div className="text-xs text-muted">{sub}</div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-line">
-        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, fill)}%`, background: tint }} />
-      </div>
+      <Sparkline values={trend} color={color} label={`${label} over the last 15 minutes`} />
     </div>
   );
 }
 
-export default function Dashboard() {
-  const { live } = useStore();
-  const queue = useData<Queue>('/queue', 10000);
-  const status = live.status;
-  if (status && !status.configured) {
-    return (
-      <Page title="Dashboard">
-        <Card title="Get started">
-          <p className="mb-4 text-sm text-muted">Connect your A1 over the local network, or try the simulator first.</p>
-          <Link className="btn-primary" to="/settings">Set up printer</Link>
-        </Card>
-      </Page>
-    );
-  }
-  const t = status?.telemetry;
-  const next = queue.data?.items.find((i) => i.id === queue.data?.next);
-  const pending = queue.data?.items.filter((i) => i.state !== 'done') ?? [];
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-0"><div className="label">{label}</div><div className="truncate text-[15px] font-semibold tabular-nums">{children}</div></div>
+);
+
+function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
+  const { live, act } = useStore();
+  const can = useCan();
+  const online = !!live.status?.connected;
+  const busy = t.busy && (online || sample);
+  // Counted from the last report (or from opening the page, for sample data).
+  const [opened] = useState(() => Date.now());
+  const finish = busy && t.remaining_min !== null ? new Date((t.updated_at ? t.updated_at * 1000 : opened) + t.remaining_min * 60000) : null;
+  const headline = sample ? 'Sample print' : !online ? 'Offline' : t.gcode_state === 'RUNNING' ? 'Printing' : t.gcode_state === 'PAUSE' ? 'Paused'
+    : t.gcode_state === 'PREPARE' ? 'Preparing' : t.gcode_state === 'FINISH' ? 'Finished' : t.gcode_state === 'FAILED' ? 'Stopped' : 'Ready';
+  const tone = !online ? 'neutral' : t.gcode_state === 'PAUSE' ? 'warning' : t.gcode_state === 'FAILED' ? 'critical' : 'good';
+  const control = (path: string, body: Record<string, unknown> = {}) => act(path, body, { success: 'Accepted by printer', idempotent: true });
   return (
-    // On wide screens everything fits the window; smaller screens scroll.
-    <div className="flex w-full flex-col gap-4 xl:h-[calc(100dvh-7.25rem)] xl:min-h-[640px]">
-      <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-      <PlateBanner />
-      {status && !status.connected && status.error && <div className="card !border-red-500 text-sm">{status.error}</div>}
-      {t?.errors.map((e) => (
-        <div key={e.code} className="card !border-red-500 text-sm">
-          Printer error <b>{e.code}</b>{e.url && <> · <a className="underline" href={e.url} target="_blank" rel="noreferrer">look it up</a></>}
+    <Card className="!p-0">
+      <div className="grid gap-x-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+        <div className="relative flex items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
+          <PrinterArt t={t} online={online || sample} className="w-full max-w-sm" />
+          <span className="absolute left-3 top-3 text-xs font-medium text-muted">Bambu Lab A1</span>
         </div>
-      ))}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Gadget icon={Flame} label="Nozzle" reading={value(t?.nozzle_temp, '°')} sub={`target ${value(t?.nozzle_target, '°C')}`} fill={((t?.nozzle_temp ?? 0) / 300) * 100} tint="var(--series-2)" />
-        <Gadget icon={Thermometer} label="Bed" reading={value(t?.bed_temp, '°')} sub={`target ${value(t?.bed_target, '°C')}`} fill={t?.bed_temp ?? 0} tint="var(--series-1)" />
-        <Gadget icon={Fan} label="Part fan" reading={value(t?.part_fan, '%')} sub={`hotend fan ${value(t?.hotend_fan, '%')}`} fill={t?.part_fan ?? 0} tint="var(--series-3)" />
-        <Gadget icon={Gauge} label="Speed" reading={value(t?.speed_percent, '%')} sub={t?.speed_name ?? 'mode not reported'} fill={((t?.speed_percent ?? 0) / 166) * 100} tint="#8b5cf6" />
-      </div>
-      <div className="grid gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,0.8fr)]">
-        <div className="flex flex-col gap-4 xl:min-h-0 xl:overflow-auto">
-          <Card title="Current print" className="xl:shrink-0">
-            {t?.busy ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-4">
-                  <Ring percent={t.progress ?? 0} label="Progress" />
-                  <div className="min-w-0 flex-1">
-                    <div className="break-words text-lg font-semibold leading-tight">{t.job_name?.replaceAll('_', ' ') ?? 'Unnamed job'}</div>
-                    <div className="text-sm text-accent">{t.stage ?? t.gcode_state}</div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  {([['Layer', `${value(t.layer)} / ${t.total_layers ?? '—'}`],
-                    ['Remaining', t.remaining_min === null ? '—' : duration(t.remaining_min * 60)],
-                    ['Filament', t.trays.find((x) => x.id === t.active_tray)?.material ?? '—']] as const).map(([label, reading]) => (
-                    <div key={label} className="tile !px-2 !py-2.5">
-                      <div className="label">{label}</div>
-                      <div className="whitespace-nowrap text-base font-semibold tabular-nums">{reading}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-center gap-4">
-                <Ring percent={0} label="Idle" />
-                <div>
-                  <div className="text-lg font-semibold">{status?.connected ? 'Ready when you are' : 'Not connected'}</div>
-                  <p className="mb-3 text-sm text-muted">{status?.connected ? `Printer state: ${t?.gcode_state ?? 'not reported'}` : 'Check the connection page.'}</p>
-                  <Link className="btn-primary" to={status?.connected ? '/upload' : '/connectivity'}>{status?.connected ? 'Upload a sliced file' : 'Connectivity'}</Link>
-                </div>
-              </div>
-            )}
-          </Card>
-          <Card title="Printer" className="xl:shrink-0">
-            <div className="grid grid-cols-2 gap-4">
-              <Stat label="Nozzle size" value={value(t?.nozzle_diameter, ' mm')} sub={t?.nozzle_type?.replace('_', ' ')} />
-              <Stat label="Light" value={t?.light_on === true ? 'On' : t?.light_on === false ? 'Off' : '—'} />
-              <Stat label="Wi-Fi" value={<span className="text-lg">{value(t?.wifi_signal)}</span>} />
-              <Stat label="Firmware" value={<span className="text-sm">{value(t?.firmware)}</span>} />
+        <div className="flex min-w-0 flex-col gap-4 p-4 lg:pl-0 lg:pr-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <Badge tone={tone}><i className="h-1.5 w-1.5 rounded-full bg-current" />{headline}</Badge>
+              <h2 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-[-0.025em]">
+                {busy ? t.job_name?.replaceAll('_', ' ') ?? 'Unnamed job' : !online ? 'Printer not connected' : 'Ready for the next print'}
+              </h2>
+              <p className="text-[13px] text-muted">{busy ? t.stage ?? t.gcode_state : !online ? live.status?.error ?? 'Check the connection.' : `Printer reports ${t.gcode_state ?? 'no state'}`}</p>
             </div>
-          </Card>
+            {busy && <div className="text-right"><div className="text-[40px] font-semibold leading-none tracking-[-0.04em] tabular-nums">{Math.floor(t.progress ?? 0)}<span className="text-xl text-muted">%</span></div></div>}
+          </div>
+          {busy ? (
+            <>
+              <Progress percent={t.progress ?? 0} />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Fact label="Time left">{t.remaining_min === null ? '—' : duration(t.remaining_min * 60)}</Fact>
+                <Fact label="Finishes about">{finish ? finish.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</Fact>
+                <Fact label="Layer">{value(t.layer)} <span className="font-normal text-muted">/ {t.total_layers ?? '—'}</span></Fact>
+                <Fact label="Speed">{t.speed_name ?? value(t.speed_percent, '%')}</Fact>
+              </div>
+            </>
+          ) : (
+            <p className="text-[13px] text-muted">{online ? 'Upload a sliced file, or pick one from the library.' : 'Live readings and controls appear once the printer answers.'}</p>
+          )}
+          <div className="mt-auto flex flex-wrap gap-2">
+            {busy && t.gcode_state === 'PAUSE'
+              ? <button className="btn-primary" disabled={!can('print_control')} onClick={() => control('/control/resume')}><Play size={14} aria-hidden />Resume</button>
+              : busy && <button className="btn" disabled={!can('print_control') || t.gcode_state !== 'RUNNING'} onClick={() => control('/control/pause')}><Pause size={14} aria-hidden />Pause</button>}
+            {busy && <button className="btn-danger" disabled={!can('print_control')} onClick={() => control('/control/stop')}><CircleStop size={14} aria-hidden />Stop</button>}
+            {!busy && online && <><Link className="btn-primary" to="/upload"><Upload size={14} aria-hidden />Upload a file</Link><Link className="btn" to="/library"><Printer size={14} aria-hidden />Print from library</Link></>}
+            {!online && !sample && <Link className="btn-primary" to="/connectivity"><Cable size={14} aria-hidden />Connectivity</Link>}
+            <button className="btn" disabled={!can('light_control')} aria-pressed={!!t.light_on} onClick={() => control('/control/light', { on: !t.light_on })}>
+              <Lightbulb size={14} className={t.light_on ? 'text-warning' : ''} aria-hidden />Light {t.light_on ? 'off' : 'on'}
+            </button>
+            <Link className="btn-ghost" to="/control">All controls</Link>
+          </div>
         </div>
-        <Card title="Camera" className="flex flex-col xl:min-h-0 [&>div]:flex-1"><CameraView fill /></Card>
-        <div className="flex flex-col gap-4 xl:min-h-0">
-          <Card title="Queue" className="xl:min-h-0 xl:flex-1 xl:overflow-auto" actions={<Link className="btn" to="/queue">Open</Link>}>
-            <Stat label="Status" value={queue.data?.paused ? 'Paused' : 'Running'} sub={queue.data?.reason ?? undefined} />
-            <p className="mt-3 text-sm">Next: {next ? next.file_name : 'nothing queued'}</p>
-            <ul className="mt-3 space-y-2">
-              {pending.slice(0, 5).map((i) => (
-                <li key={i.id} className="tile !p-3 text-sm">
-                  <div className="truncate font-medium">{i.file_name}</div>
-                  <div className="text-xs text-muted">{i.state} · {i.copies === null ? 'repeats forever' : `${i.completed} of ${i.copies} done`}</div>
+      </div>
+    </Card>
+  );
+}
+
+export default function Dashboard() {
+  const { live, act } = useStore();
+  const queue = useData<Queue>('/queue', 10000);
+  const history = useData<PrintRecord[]>('/history?limit=6', 15000);
+  const events = useData<AppEvent[]>('/events');
+  const temps = useData<Sample[]>('/temperatures?minutes=15', 5000);
+  const status = live.status;
+  if (!status) return <Page title="Dashboard"><Skeleton className="h-64" /><div className="grid gap-4 md:grid-cols-3"><Skeleton /><Skeleton /><Skeleton /></div></Page>;
+
+  const sample = !status.connected;
+  const t = sample ? SAMPLE : status.telemetry;
+  const shown = sample ? <Badge tone="warning">Sample</Badge> : null;
+  const nozzleTrend = sample ? sampleTrend(220, 24) : (temps.data ?? []).slice(-90).map((r) => r.nozzle);
+  const bedTrend = sample ? sampleTrend(60, 24) : (temps.data ?? []).slice(-90).map((r) => r.bed);
+  const pending = queue.data?.items.filter((i) => i.state !== 'done') ?? [];
+
+  return (
+    <Page title="Dashboard" description={sample ? 'Showing sample data' : status.simulated ? 'Simulated printer' : `Connected through ${status.via.name}`}>
+      {sample && (
+        <Callout tone="warning" title="Sample data: no printer is connected" actions={<>
+          <button className="btn-primary" onClick={() => act('/printer/simulator', {}, { success: 'Simulator connected' })} disabled={status.configured && !status.simulated}><FlaskConical size={14} aria-hidden />Start simulator</button>
+          <Link className="btn" to="/settings">Set up printer</Link>
+        </>}>
+          The printer, temperatures, progress and spools below are invented to show the layout. Queue, history and activity are your real records.
+        </Callout>
+      )}
+      <PlateBanner />
+      {status.telemetry.errors.map((e) => (
+        <Callout key={e.code} tone="critical" title={`Printer error ${e.code}`} actions={e.url && !status.simulated ? <a className="btn" href={e.url} target="_blank" rel="noreferrer">Look it up</a> : undefined}>
+          Check the printer's screen for details before resuming.
+        </Callout>
+      ))}
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <Hero t={t} sample={sample} />
+        <Card title="Camera" actions={open('/monitoring', 'Monitoring')} className="flex flex-col [&>div]:flex-1">
+          {sample ? <Empty icon={Printer} title="No camera feed">A live view appears here when a printer is connected.</Empty> : <CameraView fill />}
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)]">
+        <Card title="Temperatures" icon={Thermometer} actions={shown ?? open('/control', 'Set')}>
+          <div className="grid grid-cols-2 gap-4">
+            <Heater icon={Flame} label="Nozzle" actual={t.nozzle_temp} target={t.nozzle_target} color="var(--series-2)" trend={nozzleTrend} />
+            <Heater icon={Thermometer} label="Bed" actual={t.bed_temp} target={t.bed_target} color="var(--series-1)" trend={bedTrend} />
+          </div>
+        </Card>
+        <Card title="Fans and speed" icon={Fan} actions={shown}>
+          <div className="space-y-3">
+            {([['Part cooling', t.part_fan, 100, Fan], ['Hotend (automatic)', t.hotend_fan, 100, Fan], ['Speed', t.speed_percent, 166, Gauge]] as const).map(([label, amount, max, Icon]) => (
+              <div key={label}>
+                <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 text-muted"><Icon size={13} aria-hidden />{label}</span><b className="tabular-nums">{value(amount, '%')}</b></div>
+                <Progress label={label} percent={((amount ?? 0) / max) * 100} />
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card title="Filament" icon={Layers} className="md:col-span-2 xl:col-span-1" actions={shown ?? open('/colour', 'Colour Studio')}>
+          {t.trays.length ? (
+            <div className="flex flex-wrap justify-between gap-2">
+              {t.trays.map((tray) => (
+                <div key={tray.id} className={`min-w-14 flex-1 rounded-lg border p-2 text-center ${t.active_tray === tray.id ? 'border-accent bg-accent/10' : 'border-transparent'}`}>
+                  <div className="flex justify-center"><Spool color={tray.color} size={44} /></div>
+                  <div className="mt-1 text-xs font-medium">{tray.material ?? 'Empty'}</div>
+                  <div className="text-[10px] text-muted">{tray.id === 254 ? 'External' : `Slot ${(tray.id % 4) + 1}`}{t.active_tray === tray.id && ' · in use'}</div>
+                </div>
+              ))}
+            </div>
+          ) : <Empty>The printer has not reported any spools.</Empty>}
+        </Card>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <Card title="Up next" icon={ListOrdered} actions={<>{queue.data && <Badge tone={queue.data.paused ? 'warning' : 'good'}>{queue.data.paused ? 'Paused' : 'Running'}</Badge>}{open('/queue', 'Queue')}</>}>
+          {pending.length ? (
+            <ul className="divide-rows">
+              {pending.slice(0, 4).map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                  <span className="min-w-0"><span className="block truncate text-[13px] font-medium">{i.file_name}</span>
+                    <span className="block text-xs text-muted">{i.state} · {i.copies === null ? 'repeats forever' : `${i.completed} of ${i.copies} done`}</span></span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted">{duration(i.print_seconds)}</span>
                 </li>
               ))}
             </ul>
-          </Card>
-          <Card title="Filament" className="xl:shrink-0" actions={<Link className="btn" to="/colour">Colours</Link>}>
-            <div className="flex flex-wrap justify-around gap-2">
-              {t?.trays.map((tray) => (
-                <div key={tray.id} className="text-center">
-                  <Spool color={tray.color} size={48} />
-                  <div className="text-[11px] text-muted">{tray.id === 254 ? 'Ext' : tray.id + 1} · {tray.material ?? '—'}</div>
-                </div>
-              ))}
-              {!t?.trays.length && <span className="text-sm text-muted">Nothing reported.</span>}
-            </div>
-          </Card>
-        </div>
+          ) : <Empty icon={ListOrdered} title="Queue is empty" action={<Link className="btn" to="/library">Add from library</Link>} />}
+        </Card>
+        <Card title="Recent prints" icon={Printer} actions={open('/history', 'History')}>
+          {history.data?.length ? (
+            <ul className="divide-rows">
+              {history.data.slice(0, 5).map((r) => {
+                const [Icon, color] = r.state === 'success' ? [Check, 'text-good'] : r.state === 'failed' ? [X, 'text-critical'] : [CircleStop, 'text-muted'];
+                return (
+                  <li key={r.id} className="flex items-center gap-2.5 py-2 first:pt-0">
+                    <Icon size={15} className={`shrink-0 ${color}`} aria-label={r.state} />
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[13px]">{r.name}</span><span className="block text-xs text-muted">{r.state} · {when(r.started_at)}</span></span>
+                    {!!r.simulated && <Badge tone="warning">Sim</Badge>}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <Empty icon={Printer} title="Nothing printed yet">Finished prints are listed here.</Empty>}
+        </Card>
+        <Card title="Connection and activity" icon={Cable} className="md:col-span-2 xl:col-span-1" actions={open('/connectivity', 'Manage')}>
+          <dl className="grid grid-cols-2 gap-3 border-b border-line pb-3">
+            <Fact label="Link">{status.configured ? status.via.name : 'None'}</Fact>
+            <Fact label="Gateway">{status.via.type === 'gateway' ? (status.via.online ? 'Online' : 'Offline') : 'Not in use'}</Fact>
+            <Fact label="Firmware">{value(status.telemetry.firmware)}</Fact>
+            <Fact label="Nozzle">{value(t.nozzle_diameter, ' mm')}{sample && ' (sample)'}</Fact>
+          </dl>
+          <ul className="mt-2 space-y-1.5">
+            {events.data?.slice(0, 4).map((e) => (
+              <li key={e.id} className="flex justify-between gap-3 text-xs"><span className={`min-w-0 truncate ${e.level === 'error' ? 'text-critical' : ''}`} title={e.message}>{e.message}</span><span className="shrink-0 text-muted">{new Date(e.ts * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></li>
+            ))}
+            {events.data && !events.data.length && <li className="text-xs text-muted">No activity yet.</li>}
+          </ul>
+        </Card>
       </div>
-    </div>
+    </Page>
   );
 }

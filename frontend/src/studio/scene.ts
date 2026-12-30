@@ -43,11 +43,19 @@ export function createScene(host: HTMLElement) {
   };
   frame(new THREE.Box3(new THREE.Vector3(68, 68, 0), new THREE.Vector3(188, 188, 40)));
 
+  /** Look at the current target from a direction, keeping the distance. */
+  const look = (direction: [number, number, number]) => {
+    const distance = camera.position.distanceTo(controls.target);
+    camera.position.copy(controls.target).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance));
+    controls.update();
+    render();
+  };
+
   const dispose = () => {
     observer.disconnect();
     controls.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   };
-  return { renderer, scene, camera, controls, render, frame, dispose };
+  return { renderer, scene, camera, controls, render, frame, look, dispose };
 }

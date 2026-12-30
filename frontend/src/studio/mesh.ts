@@ -59,7 +59,7 @@ export function loadStl(buffer: ArrayBuffer): Triangles {
   return new Float32Array(geometry.getAttribute('position').array);
 }
 
-interface Obj { name: string; first: number; vertices: number[]; triangles: number[]; codes: (string | null)[]; components: { key: string; part: string; matrix: THREE.Matrix4 }[] }
+interface Obj { name: string; title: string | null; first: number; vertices: number[]; triangles: number[]; codes: (string | null)[]; components: { key: string; part: string; matrix: THREE.Matrix4 }[] }
 
 const matrixOf = (text: string | null) => {
   const m = new THREE.Matrix4();
@@ -81,7 +81,9 @@ export interface Source {
   /** Filament colours of the project, if it records them. */
   colours: string[];
 }
-export interface Loaded { triangles: Triangles; paint: Uint8Array; source: Source }
+/** One build item, as a run of triangles. */
+export interface Part { name: string; start: number; count: number }
+export interface Loaded { triangles: Triangles; paint: Uint8Array; source: Source; parts: Part[] }
 
 const tags = (node: Element | Document, tag: string) => Array.from(node.getElementsByTagNameNS('*', tag));
 const xmlOf = (data: Uint8Array) => new DOMParser().parseFromString(strFromU8(data), 'application/xml');
@@ -89,11 +91,13 @@ const metadata = (node: Element, key: string) => Array.from(node.children).find(
 
 /** Bambu Studio keeps each object's default filament and part types beside the model. */
 function modelSettings(data: Uint8Array | undefined) {
-  const extruder = new Map<string, number>(), skip = new Set<string>();
-  if (!data) return { extruder, skip };
+  const extruder = new Map<string, number>(), skip = new Set<string>(), names = new Map<string, string>();
+  if (!data) return { extruder, skip, names };
   for (const object of tags(xmlOf(data), 'object')) {
     const id = object.getAttribute('id')!;
     extruder.set(id, Number(metadata(object, 'extruder') ?? 1));
+    const name = metadata(object, 'name');
+    if (name) names.set(id, name);
     for (const part of tags(object, 'part')) {
       const key = `${id}/${part.getAttribute('id')}`;
       const own = metadata(part, 'extruder');
@@ -102,7 +106,7 @@ function modelSettings(data: Uint8Array | undefined) {
       if (part.getAttribute('subtype') && part.getAttribute('subtype') !== 'normal_part') skip.add(key);
     }
   }
-  return { extruder, skip };
+  return { extruder, skip, names };
 }
 
 function projectColours(data: Uint8Array | undefined): string[] {
@@ -129,7 +133,7 @@ export function load3mf(buffer: ArrayBuffer): Loaded {
     const ref = (el: Element) => `${clean(el.getAttribute('p:path') ?? name)}#${el.getAttribute('objectid')}`;
     let ordinal = 0;
     for (const object of tags(xml, 'object')) {
-      const entry: Obj = { name, first: ordinal, vertices: [], triangles: [], codes: [], components: [] };
+      const entry: Obj = { name, title: object.getAttribute('name'), first: ordinal, vertices: [], triangles: [], codes: [], components: [] };
       for (const v of tags(object, 'vertex')) entry.vertices.push(Number(v.getAttribute('x')), Number(v.getAttribute('y')), Number(v.getAttribute('z')));
       for (const tri of tags(object, 'triangle')) {
         entry.triangles.push(Number(tri.getAttribute('v1')), Number(tri.getAttribute('v2')), Number(tri.getAttribute('v3')));
@@ -164,7 +168,13 @@ export function load3mf(buffer: ArrayBuffer): Loaded {
       emit(c.key, matrix.clone().multiply(c.matrix), settings.extruder.get(partKey) ?? extruder, id, depth + 1);
     }
   };
-  items.forEach((i) => emit(i.key, i.matrix, settings.extruder.get(i.id) ?? 1, i.id, 0));
+  const parts: Part[] = [];
+  items.forEach((i, n) => {
+    const start = paint.length;
+    emit(i.key, i.matrix, settings.extruder.get(i.id) ?? 1, i.id, 0);
+    const name = settings.names.get(i.id) ?? objects.get(i.key)?.title ?? `Object ${n + 1}`;
+    if (paint.length > start) parts.push({ name, start, count: paint.length - start });
+  });
   if (!out.length) throw new Error('This 3MF contains no printable mesh (export the model, not a sliced plate)');
   const twin = Int32Array.from({ length: paint.length }, (_, f) => f);
   const last = new Map<string, number>();
@@ -175,7 +185,7 @@ export function load3mf(buffer: ArrayBuffer): Loaded {
   }
   const initial = Uint8Array.from(paint);
   return {
-    triangles: new Float32Array(out), paint: initial.slice(),
+    triangles: new Float32Array(out), paint: initial.slice(), parts,
     source: { files, file, index: Int32Array.from(index), twin, initial, colours: projectColours(files['Metadata/project_settings.config']) },
   };
 }

@@ -39,7 +39,7 @@ export interface PrintRecord {
 export interface LibraryFile {
   id: number; name: string; size: number; folder_id: number | null; uploaded_at: number;
   meta: { plates: Plate[] }; printed_ok: number; printed_failed: number; print_count: number;
-  simulated_ok: number; simulated_failed: number; history?: PrintRecord[];
+  simulated_ok: number; simulated_failed: number; last_printed?: number | null; history?: PrintRecord[];
 }
 export interface QueueItem {
   id: number; file_id: number; plate: number; file_name: string; copies: number | null;

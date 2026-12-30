@@ -12,6 +12,8 @@
     "check": "npm run lint && npm run test && npm run build"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource-variable/jetbrains-mono": "^6.0.2",
     "fflate": "^0.8.4",
     "lucide-react": "^1.97.0",
     "react": "^19.3.1",

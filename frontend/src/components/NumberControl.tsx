@@ -1,3 +1,4 @@
+import { Minus, Plus, Star, X } from 'lucide-react';
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
@@ -49,7 +50,7 @@ export function NumberControl(props: Props) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-medium">{label}</span>
+        <span className="text-[13px] font-medium">{label}</span>
         {(actual !== undefined || target !== undefined) && (
           <span className="text-sm tabular-nums text-muted">
             {actual !== undefined && <>Actual <b className="text-ink">{actual ?? '—'}</b> </>}
@@ -64,30 +65,30 @@ export function NumberControl(props: Props) {
         <div className="flex justify-between text-[11px] tabular-nums text-muted"><span>{min} {unit}</span><span>{max} {unit}</span></div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn w-9" onClick={() => bump(-1)} disabled={disabled} aria-label={`Decrease ${label}`}>−</button>
+        <button className="btn btn-icon" onClick={() => bump(-1)} disabled={disabled} aria-label={`Decrease ${label}`}><Minus size={14} /></button>
         <input className="field w-24 text-right tabular-nums" inputMode="decimal" aria-label={label} value={draft}
           disabled={disabled} onChange={(e) => set(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} />
         <span className="text-sm text-muted">{unit}</span>
-        <button className="btn w-9" onClick={() => bump(1)} disabled={disabled} aria-label={`Increase ${label}`}>+</button>
+        <button className="btn btn-icon" onClick={() => bump(1)} disabled={disabled} aria-label={`Increase ${label}`}><Plus size={14} /></button>
         <button className="btn-primary" onClick={apply} disabled={disabled || !!problem}>Apply</button>
         {props.defaultValue !== undefined && (
           <button className="btn" disabled={disabled} onClick={() => set(String(props.defaultValue))}>Reset</button>
         )}
       </div>
-      {(problem || hint) && <p className={`mt-1 text-xs ${problem ? 'text-red-500' : 'text-muted'}`}>{problem || hint}</p>}
+      {(problem || hint) && <p className={`mt-1 text-xs ${problem ? 'text-critical' : 'text-muted'}`}>{problem || hint}</p>}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {presets.map((p) => (
-          <button key={p} className="chip hover:border-accent" disabled={disabled} onClick={() => set(String(p))}>{p} {unit}</button>
+          <button key={p} className="chip" disabled={disabled} onClick={() => set(String(p))}>{p} {unit}</button>
         ))}
         {presetKind && saved.data?.filter((p) => p.kind === presetKind && !presets.includes(p.value)).map((p) => (
           <span key={p.id} className="chip">
-            <button disabled={disabled} onClick={() => set(String(p.value))}>★ {p.name}</button>
+            <button className="flex items-center gap-1" disabled={disabled} onClick={() => set(String(p.value))}><Star size={11} aria-hidden />{p.name}</button>
             <button aria-label={`Delete preset ${p.name}`} className="text-muted"
-              onClick={() => api('DELETE', `/presets/${p.id}`).then(saved.reload)}>×</button>
+              onClick={() => api('DELETE', `/presets/${p.id}`).then(saved.reload)}><X size={11} /></button>
           </span>
         ))}
         {presetKind && !problem && !presets.includes(number) && (
-          <button className="chip text-muted hover:border-accent" onClick={savePreset}>＋ save preset</button>
+          <button className="chip text-muted" onClick={savePreset}><Plus size={11} aria-hidden />save preset</button>
         )}
       </div>
     </div>

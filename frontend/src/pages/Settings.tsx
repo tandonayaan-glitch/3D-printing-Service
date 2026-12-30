@@ -1,25 +1,27 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { toggleTheme } from '../App';
-import { Card, Empty, Page } from '../components/ui';
+import { Check, Folder, SunMoon, Wrench, X } from 'lucide-react';
+import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Card, Empty, Page, Segmented } from '../components/ui';
 import { api, setCsrf } from '../lib/api';
 import { value, when } from '../lib/format';
 import { useStore } from '../lib/store';
+import { toggleTheme } from '../lib/theme';
 import { useData } from '../lib/useData';
 
 interface Config { configured: boolean; simulator: boolean; host: string; serial: string; verify_tls: boolean; has_access_code: boolean }
 type Test = Record<string, { ok: boolean; detail: string }>;
 interface Diag { connected: boolean; error: string | null; firmware: string | null; developer_mode: boolean | null; wifi_signal: string | null; sdcard: boolean | null; last_report: number | null; camera_error: string | null; modules: { name: string; sw_ver: string }[]; log: { ts: number; message: string }[] }
-interface Maintenance { print_hours: number; items: { id: number; task: string; interval_hours: number | null; interval_days: number | null; hours_since: number; days_since: number | null; due: boolean }[] }
-
 function Connection() {
   const { act, toast, confirm } = useStore();
   const config = useData<Config>('/printer/config');
   const [form, setForm] = useState({ host: '', serial: '', access_code: '', verify_tls: true });
   const [test, setTest] = useState<Test | null>(null);
   const [testing, setTesting] = useState(false);
-  useEffect(() => {
-    if (config.data) setForm((f) => ({ ...f, host: config.data!.host, serial: config.data!.serial, verify_tls: config.data!.verify_tls }));
-  }, [config.data]);
+  const [loaded, setLoaded] = useState<Config | null>(null);
+  if (config.data && config.data !== loaded) {
+    setLoaded(config.data);
+    setForm((f) => ({ ...f, host: config.data!.host, serial: config.data!.serial, verify_tls: config.data!.verify_tls }));
+  }
   const body = () => ({ ...form, access_code: form.access_code || null });
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -37,7 +39,7 @@ function Connection() {
         <li>On the A1 screen: Settings → LAN Only Mode on, then Developer Mode on.</li>
         <li>Note the IP address and access code shown there, and the serial number.</li>
       </ol>
-      <form onSubmit={save} className="flex flex-wrap items-end gap-2 text-sm">
+      <form onSubmit={save} className="flex flex-wrap items-end gap-2 text-[13px]">
         <label>IP address<input className="field block" required value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} placeholder="192.168.1.50" /></label>
         <label>Serial number<input className="field block" required value={form.serial} onChange={(e) => setForm({ ...form, serial: e.target.value })} /></label>
         <label>LAN access code<input className="field block" type="password" autoComplete="off" value={form.access_code} onChange={(e) => setForm({ ...form, access_code: e.target.value })} placeholder={config.data?.has_access_code ? 'stored (leave blank)' : ''} /></label>
@@ -51,7 +53,7 @@ function Connection() {
         </div>
       </form>
       {test && Object.entries(test).map(([name, r]) => (
-        <p key={name} className={`mt-1 text-sm ${r.ok ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>{r.ok ? '✓' : '✕'} {name.toUpperCase()}: {r.detail}</p>
+        <p key={name} className={`mt-1 flex items-center gap-1.5 text-[13px] ${r.ok ? 'text-good' : 'text-critical'}`}>{r.ok ? <Check size={14} aria-label="ok" /> : <X size={14} aria-label="failed" />}{name.toUpperCase()}: {r.detail}</p>
       ))}
     </Card>
   );
@@ -94,39 +96,13 @@ function Storage() {
         <ul className="max-h-60 space-y-1 overflow-auto text-sm">
           {entries.map((e) => (
             <li key={e.name} className="flex items-center gap-2">
-              <span className="flex-1 truncate">{e.dir ? '📁 ' : ''}{e.name}</span>
+              <span className="flex-1 truncate">{e.dir && <Folder size={13} className="mr-1.5 inline text-muted" aria-label="folder" />}{e.name}</span>
               <span className="text-muted">{e.dir ? '' : `${(e.size / 1048576).toFixed(1)} MB`}</span>
               {!e.dir && <button className="btn" onClick={async () => { if (await act(`/storage?path=${encodeURIComponent(`${path.replace(/\/$/, '')}/${e.name}`)}`, {}, { method: 'DELETE' }).catch(() => false)) load(path); }}>Delete</button>}
             </li>
           ))}
         </ul>
       )}
-    </Card>
-  );
-}
-
-function MaintenanceCard() {
-  const { act } = useStore();
-  const { data, reload } = useData<Maintenance>('/maintenance');
-  const [task, setTask] = useState({ task: '', hours: '', days: '' });
-  return (
-    <Card title={`Maintenance (${data?.print_hours ?? 0} print hours)`}>
-      <ul className="space-y-1.5 text-sm">
-        {data?.items.map((m) => (
-          <li key={m.id} className="flex flex-wrap items-center gap-2">
-            <span className={m.due ? 'font-semibold text-amber-600 dark:text-amber-400' : ''}>{m.task}{m.due && ' — due'}</span>
-            <span className="ml-auto text-xs text-muted">{m.hours_since}/{m.interval_hours ?? '–'} h · {m.days_since ?? '–'}/{m.interval_days ?? '–'} d</span>
-            <button className="btn" onClick={async () => { await act(`/maintenance/${m.id}/done`); reload(); }}>Done</button>
-            <button className="btn" aria-label={`Delete ${m.task}`} onClick={async () => { await act(`/maintenance/${m.id}`, {}, { method: 'DELETE' }); reload(); }}>×</button>
-          </li>
-        ))}
-      </ul>
-      <form className="mt-3 flex flex-wrap gap-2 text-sm" onSubmit={async (e) => { e.preventDefault(); if (await act('/maintenance', { task: task.task, interval_hours: Number(task.hours) || null, interval_days: Number(task.days) || null })) { setTask({ task: '', hours: '', days: '' }); reload(); } }}>
-        <input className="field flex-1" required placeholder="New task" value={task.task} onChange={(e) => setTask({ ...task, task: e.target.value })} />
-        <input className="field w-20" placeholder="hours" inputMode="decimal" value={task.hours} onChange={(e) => setTask({ ...task, hours: e.target.value })} />
-        <input className="field w-20" placeholder="days" inputMode="decimal" value={task.days} onChange={(e) => setTask({ ...task, days: e.target.value })} />
-        <button className="btn">Add</button>
-      </form>
     </Card>
   );
 }
@@ -151,7 +127,7 @@ function Account() {
         <button className="btn">Change password</button>
       </form>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button className="btn" onClick={toggleTheme}>Toggle light/dark</button>
+        <button className="btn" onClick={toggleTheme}><SunMoon size={14} aria-hidden />Toggle light/dark</button>
         {permission === 'default' && <button className="btn" onClick={() => Notification.requestPermission().then(setPermission)}>Enable browser notifications</button>}
         <span className="text-muted">
           {permission === 'granted' ? 'Browser notifications on (while a tab is open).' : permission === 'unsupported' || !window.isSecureContext ? 'Browser notifications need HTTPS or localhost; in-app alerts still show.' : permission === 'denied' ? 'Notifications are blocked in this browser.' : ''}
@@ -161,16 +137,16 @@ function Account() {
   );
 }
 
+type Section = 'printer' | 'storage' | 'account';
+
 export default function Settings() {
+  const [section, setSection] = useState<Section>('printer');
   return (
-    <Page title="Settings">
-      <Connection />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Diagnostics />
-        <Storage />
-        <MaintenanceCard />
-        <Account />
-      </div>
+    <Page title="Settings" actions={<Segmented label="Section" value={section} onChange={setSection} options={[['printer', 'Printer'], ['storage', 'Storage'], ['account', 'Account']]} />}>
+      {section === 'printer' && <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><Connection /><Diagnostics /></div>}
+      {section === 'storage' && <Storage />}
+      {section === 'account' && <Account />}
+      <Link to="/maintenance" className="card flex items-center gap-3 text-[13px] hover:border-line-strong"><Wrench size={16} className="text-muted" aria-hidden /><span><b className="block">Maintenance</b><span className="text-muted">Service intervals now have their own page.</span></span></Link>
     </Page>
   );
 }

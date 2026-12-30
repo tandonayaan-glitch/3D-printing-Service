@@ -19,6 +19,7 @@ export default function PrintPreview() {
   const [choice, setChoice] = useState('');
   const [path, setPath] = useState<Path | null>(null);
   // Only what the user picked is stored, so slot changes on the printer show at once.
+  const wanted = useRef('');
   const [picked, setPicked] = useState<Record<number, string>>({});
   const [chosen, setChosen] = useState<Record<number, number>>({});
   const [editing, setEditing] = useState<number | null>(null);
@@ -34,7 +35,7 @@ export default function PrintPreview() {
   const filaments = current?.plate.filaments ?? [];
   const mapping: Record<number, number> = { ...matchSlots(filaments, slots), ...chosen };
   // The preview starts with the colours that would actually print.
-  const colours: Record<number, string> = Object.fromEntries(filaments.map((f) => [f.id, picked[f.id] ?? slots.find((s) => s.id === mapping[f.id])?.color ?? f.color ?? '#2BA84A']));
+  const colours: Record<number, string> = Object.fromEntries(filaments.map((f) => [f.id, picked[f.id] ?? trays.find((s) => s.id === mapping[f.id])?.color ?? f.color ?? '#2BA84A']));
   const colourKey = JSON.stringify(colours);
 
   useEffect(() => {
@@ -43,11 +44,15 @@ export default function PrintPreview() {
   }, []);
 
   const key = current?.key;
+  // Another plate starts from a clean slate.
+  const [shown, setShown] = useState(key);
+  if (shown !== key) { setShown(key); setPath(null); setEditing(null); setHeight(100); setPicked({}); setChosen({}); }
   useEffect(() => {
     if (!current) return;
-    setPath(null); setEditing(null); setHeight(100);
-    setPicked({}); setChosen({});
-    api<Path>('GET', `/files/${current.file.id}/plates/${current.plate.index}/toolpath`).then(setPath).catch((e) => toast(e.message, 'error'));
+    wanted.current = current.key;
+    api<Path>('GET', `/files/${current.file.id}/plates/${current.plate.index}/toolpath`)
+      .then((found) => { if (wanted.current === current.key) setPath(found); })
+      .catch((e) => toast(e.message, 'error'));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -77,7 +82,8 @@ export default function PrintPreview() {
     view.current!.render();
   }, [colourKey, path, height]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const useAms = slots.length > 0;
+  const choices = filaments.length === 1 ? trays : slots;
+  const useAms = slots.length > 0 && !(filaments.length === 1 && mapping[filaments[0].id] === 254);
   const highest = Math.max(1, ...filaments.map((f) => f.id));
   const printOptions = {
     bed_levelling: true, use_ams: useAms,
@@ -86,11 +92,11 @@ export default function PrintPreview() {
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <Card className="!p-3">
+      <Card className="!p-3 min-w-0">
         <select className="field mb-3 w-full" aria-label="File to preview" value={current?.key ?? ''} onChange={(e) => setChoice(e.target.value)}>
           {options.map((o) => <option key={o.key} value={o.key}>{o.file.name} · plate {o.plate.index}</option>)}
         </select>
-        <div ref={host} className="h-[60vh] min-h-80 overflow-hidden rounded-xl border border-line" style={{ background: 'radial-gradient(circle at 50% 30%, #1e293b, #0b1120)' }} />
+        <div ref={host} className="h-[52vh] min-h-72 overflow-hidden rounded-lg lg:h-[calc(100dvh-24rem)] lg:min-h-[22rem]" style={{ background: 'radial-gradient(circle at 50% 30%, #23232c, #0c0c10)' }} />
         {!options.length && <Empty>Upload a sliced file first; its toolpaths will show here.</Empty>}
         {current && (
           <>
@@ -108,10 +114,10 @@ export default function PrintPreview() {
               <div className="min-w-0 flex-1"><div className="font-semibold">Filament {f.id}</div><div className="text-xs text-muted">{f.material ?? 'unknown'} · click the colour to change the preview</div></div>
             </div>
             {editing === f.id && <div className="mt-3"><Swatches value={colours[f.id]} onChange={(hex) => setPicked({ ...picked, [f.id]: hex })} /></div>}
-            {useAms && (
+            {slots.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted">Print with</span>
-                {slots.map((s) => (
+                {choices.map((s) => (
                   <button key={s.id} title={`${s.label}: ${s.material ?? 'empty'}`} aria-label={`Filament ${f.id} from ${s.label}`} aria-pressed={mapping[f.id] === s.id}
                     className={`h-8 w-8 cursor-pointer rounded-full border-2 border-black/30 ${mapping[f.id] === s.id ? 'ring-2 ring-accent ring-offset-2 ring-offset-panel' : ''}`}
                     style={{ background: s.color ?? 'transparent' }}

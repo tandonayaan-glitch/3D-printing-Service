@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { AppWindow, ArrowRight, Cpu, Network, Plus, Printer, Smartphone, Server, type LucideIcon } from 'lucide-react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, Empty, Page } from '../components/ui';
+import { Badge, Card, Empty, Page } from '../components/ui';
 import { api } from '../lib/api';
 import { duration, value, when } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -15,11 +16,11 @@ interface Gateway {
 }
 interface Data { items: Gateway[]; selected: string | null; labels: Record<string, string>; direct_configured: boolean }
 
-const METHODS = [
-  { title: 'Direct LAN', text: 'A1 Studio talks to the printer itself. Everything works.', hint: '' },
-  { title: 'Raspberry Pi / Linux gateway', text: 'Full features from any Linux box next to the printer.', hint: 'bash gateway/linux/install.sh' },
-  { title: 'Android Termux gateway', text: 'Uses a phone you already own.', hint: 'bash gateway/termux/install.sh' },
-  { title: 'ESP32-S3 gateway', text: 'Cheapest: telemetry and basic controls only. No files or camera.', hint: 'see gateway/esp32/README.md' },
+const METHODS: { title: string; text: string; hint: string; icon: LucideIcon }[] = [
+  { title: 'Direct LAN', text: 'A1 Studio talks to the printer itself. Everything works.', hint: '', icon: Network },
+  { title: 'Raspberry Pi / Linux gateway', text: 'Full features from any Linux box next to the printer.', hint: 'bash gateway/linux/install.sh', icon: Server },
+  { title: 'Android Termux gateway', text: 'Uses a phone you already own.', hint: 'bash gateway/termux/install.sh', icon: Smartphone },
+  { title: 'ESP32-S3 gateway', text: 'Cheapest: telemetry and basic controls only. No prints, files or camera.', hint: 'see gateway/esp32/README.md', icon: Cpu },
 ];
 
 function level(capabilities: Capabilities) {
@@ -46,12 +47,12 @@ function GatewayCard({ gateway, others, labels, reload }: { gateway: Gateway; ot
   const fallback = gateway.selected && !gateway.online ? others.find((g) => g.online) : undefined;
   return (
     <Card title={gateway.name} actions={<>
-      <span className={`chip ${gateway.online ? '!border-green-500' : '!border-red-500'}`}>{gateway.online ? 'Online' : 'Offline'}</span>
-      {gateway.selected && <span className="chip !border-accent font-semibold">In use</span>}
-      {gateway.simulated && <span className="chip !border-amber-500">Simulated printer</span>}
+      <Badge tone={gateway.online ? 'good' : 'critical'}>{gateway.online ? 'Online' : 'Offline'}</Badge>
+      {gateway.selected && <Badge tone="accent">In use</Badge>}
+      {gateway.simulated && <Badge tone="warning">Simulated printer</Badge>}
     </>}>
       {fallback && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-warning">
           This gateway is offline. {fallback.name} is online.
           <button className="btn" onClick={() => run(`/gateways/${fallback.id}/select`)}>Switch to {fallback.name}</button>
         </div>
@@ -71,7 +72,7 @@ function GatewayCard({ gateway, others, labels, reload }: { gateway: Gateway; ot
           <summary className="cursor-pointer">Capabilities</summary>
           <ul className="mt-1">
             {Object.entries(gateway.capabilities).map(([key, c]) => (
-              <li key={key} className={c.available ? '' : 'text-muted'}>{c.available ? '✓' : '✕'} {labels[key]}{c.reason && ` — ${c.reason}`}</li>
+              <li key={key} className={c.available ? '' : 'text-muted'}>{c.available ? 'Yes' : 'No'} · {labels[key]}{c.reason && ` — ${c.reason}`}</li>
             ))}
           </ul>
         </details>
@@ -98,46 +99,70 @@ function GatewayCard({ gateway, others, labels, reload }: { gateway: Gateway; ot
   );
 }
 
+function Topology() {
+  const { live } = useStore();
+  const status = live.status;
+  const gateway = status?.via.type === 'gateway';
+  const nodes: [LucideIcon, string, string, boolean][] = [
+    [AppWindow, 'A1 Studio', 'This server', true],
+    ...(gateway ? [[Server, status!.via.name, status!.via.online ? 'online' : 'offline', !!status!.via.online] as [LucideIcon, string, string, boolean]] : []),
+    [Printer, status?.simulated ? 'Simulated printer' : 'Bambu Lab A1', !status?.configured ? 'not configured' : status.connected ? 'connected' : 'not connected', !!status?.connected],
+  ];
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-3 py-2">
+      {nodes.map(([Icon, title, sub, ok], i) => (
+        <Fragment key={title}>
+          {i > 0 && <span className={`flex items-center ${ok ? 'text-good' : 'text-muted'}`} aria-hidden><span className={`h-px w-8 sm:w-16 ${ok ? 'bg-good' : 'bg-line-strong'}`} /><ArrowRight size={14} /></span>}
+          <span className="flex items-center gap-2.5 rounded-lg border border-line bg-panel-2 px-3 py-2">
+            <Icon size={20} className={ok ? '' : 'text-muted'} aria-hidden />
+            <span><span className="block text-[13px] font-medium">{title}</span><span className={`block text-xs ${ok ? 'text-good' : 'text-critical'}`}>{sub}</span></span>
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 export default function Connectivity() {
-  const { live, act } = useStore();
+  const { live, act, toast } = useStore();
   const { data, reload } = useData<Data>('/gateways', 4000);
   const [code, setCode] = useState<string | null>(null);
   const status = live.status;
   return (
-    <Page title="Printer Connectivity">
+    <Page title="Printer Connectivity" description="How A1 Studio reaches your printer." actions={<>
+      {data?.selected && <button className="btn" onClick={async () => { await act('/gateways/direct', {}, { success: 'Using direct LAN' }); void reload(); }}>Switch to direct LAN</button>}
+      <Link className="btn" to="/settings">{data?.direct_configured ? 'Direct LAN settings' : 'Set up direct LAN'}</Link>
+    </>}>
       <Card title="Current connection">
-        {status?.configured ? (
-          <p className="text-sm">
-            Connected through <b>{status.via.name}</b>
-            {status.via.type === 'gateway' && <> · gateway {status.via.online ? 'online' : 'offline'}</>}
-            {' '}· printer {status.connected ? 'connected' : 'not connected'}
-            {status.connected && <> · {level(status.capabilities)}</>}
-          </p>
-        ) : <p className="text-sm">No printer configured yet.</p>}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {data?.selected && <button className="btn" onClick={async () => { await act('/gateways/direct', {}, { success: 'Using direct LAN' }); reload(); }}>Switch to direct LAN</button>}
-          <Link className="btn" to="/settings">{data?.direct_configured ? 'Direct LAN settings' : 'Set up direct LAN'}</Link>
+        <Topology />
+        <p className="mt-2 text-center text-[13px] text-muted">
+          {status?.configured ? <>Via <b className="text-ink">{status.via.name}</b>{status.connected && <> · {level(status.capabilities)}</>}</> : 'No printer configured yet.'}
+        </p>
+      </Card>
+      <Card title="Paired gateways" actions={<button className="btn-primary" onClick={async () => {
+        try { setCode((await api<{ code: string }>('POST', '/gateways/pairing-code')).code); } catch (e) { toast((e as Error).message, 'error'); }
+      }}><Plus size={14} aria-hidden />Create pairing code</button>}>
+        {code && (
+          <div className="tile mb-3 text-[13px]">
+            <p>Pairing code, valid 10 minutes, single use: <b className="ml-1 select-all font-mono text-xl tracking-wider">{code}</b></p>
+            <p className="mt-1">On the gateway run <code className="font-mono">a1gateway setup</code> and give it this address: <code className="font-mono">{location.origin}</code></p>
+            {['localhost', '127.0.0.1'].includes(location.hostname) && <p className="text-warning">Another device cannot use “localhost”: start A1 Studio with --lan and use this computer's network IP.</p>}
+          </div>
+        )}
+        {data && !data.items.length && <Empty icon={Server} title="No gateways paired">A gateway is only needed if this computer cannot reach the printer. It connects out to A1 Studio.</Empty>}
+        <div className="grid gap-3 xl:grid-cols-2">
+          {data?.items.map((g) => <GatewayCard key={g.id} gateway={g} labels={data.labels} reload={reload} others={data.items.filter((o) => o.id !== g.id)} />)}
         </div>
       </Card>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {METHODS.map((m) => (
-          <div key={m.title} className="card text-sm">
+          <div key={m.title} className="card text-[13px]">
+            <m.icon size={18} className="mb-2 text-muted" aria-hidden />
             <div className="font-semibold">{m.title}</div><p className="text-muted">{m.text}</p>
-            {m.hint && <code className="text-xs">{m.hint}</code>}
+            {m.hint && <code className="mt-2 block break-words rounded bg-panel-2 px-2 py-1 font-mono text-[11px]">{m.hint}</code>}
           </div>
         ))}
       </div>
-      <Card title="Add a gateway" actions={<button className="btn-primary" onClick={async () => setCode((await api<{ code: string }>('POST', '/gateways/pairing-code')).code)}>Create pairing code</button>}>
-        {code ? (
-          <div className="text-sm">
-            <p>Code (valid 10 minutes, single use): <b className="font-mono text-lg">{code}</b></p>
-            <p className="mt-1">On the gateway run <code>a1gateway setup</code> and give it this address: <code>{location.origin}</code></p>
-            {['localhost', '127.0.0.1'].includes(location.hostname) && <p className="text-amber-600 dark:text-amber-400">Another device cannot use “localhost”: start A1 Studio with --lan and use this computer's network IP.</p>}
-          </div>
-        ) : <p className="text-sm text-muted">Gateways connect out to A1 Studio, so nothing needs to be opened on them. They appear below once paired.</p>}
-      </Card>
-      {data && !data.items.length && <Empty>No gateways paired.</Empty>}
-      {data?.items.map((g) => <GatewayCard key={g.id} gateway={g} labels={data.labels} reload={reload} others={data.items.filter((o) => o.id !== g.id)} />)}
     </Page>
   );
 }

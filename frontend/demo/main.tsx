@@ -6,5 +6,5 @@ import '../src/index.css';
 import camera from './camera.jpg?inline';
 import './mock';
 
-(window as { __CAMERA__?: string }).__CAMERA__ = camera;
+(window as { demoCameraImage?: string }).demoCameraImage = camera;
 createRoot(document.getElementById('root')!).render(<MemoryRouter><App /></MemoryRouter>);

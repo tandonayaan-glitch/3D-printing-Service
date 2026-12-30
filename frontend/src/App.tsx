@@ -1,47 +1,41 @@
-import {
-  Activity, BarChart3, Box, Cable, Gauge, History as HistoryIcon, LayoutDashboard, Library as LibraryIcon, Maximize, ListOrdered, LogOut,
-  Menu, Move3d, Palette, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, SunMoon, Terminal, Upload as UploadIcon, Wrench, type LucideIcon,
-} from 'lucide-react';
+import { Bell, CircleStop, FlaskConical, Maximize, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, LogOut, LayoutDashboard, Library, Palette, SlidersHorizontal } from 'lucide-react';
 import { FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { AccentPicker } from './components/Accent';
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Badge, Skeleton } from './components/ui';
 import { api, setCsrf, setUnauthorizedHandler } from './lib/api';
+import { duration, when } from './lib/format';
 import { StoreProvider, useStore } from './lib/store';
-import { Analytics, History } from './pages/Records';
-// The 3D tools are large, so they load only when opened.
-const ColorStudio = lazy(() => import('./pages/ColorStudio'));
+import { ACCENTS, initTheme, setAccent, stored, toggleTheme, write } from './lib/theme';
+import type { AppEvent } from './lib/types';
+import { useData } from './lib/useData';
 import Connectivity from './pages/Connectivity';
 import Console from './pages/Console';
 import Control from './pages/Control';
 import Dashboard from './pages/Dashboard';
 import Filament from './pages/Filament';
-import Library, { Upload } from './pages/Files';
+import LibraryPage from './pages/Files';
+import Maintenance from './pages/Maintenance';
 import Monitoring from './pages/Monitoring';
 import Movement from './pages/Movement';
 import Nozzles from './pages/Nozzles';
 import Queue from './pages/Queue';
+import { Analytics, History } from './pages/Records';
 import Recovery from './pages/Recovery';
 import Settings from './pages/Settings';
+import Upload from './pages/Upload';
+import { CommandMenu } from './shell/CommandMenu';
+import { ITEMS, NAV } from './shell/nav';
+import { SimPanel } from './shell/SimPanel';
 
-const PAGES = [
-  ['/', 'Dashboard', Dashboard], ['/control', 'Printer Control', Control], ['/movement', 'XYZ Movement', Movement],
-  ['/colour', 'Colour Studio', ColorStudio], ['/upload', 'Prepare / Upload', Upload], ['/queue', 'Print Queue', Queue], ['/library', 'Library', Library],
-  ['/nozzles', 'Nozzle Management', Nozzles], ['/filament', 'Extruder & Filament', Filament],
-  ['/monitoring', 'Monitoring', Monitoring], ['/recovery', 'Smart Recovery', Recovery], ['/history', 'Print History', History],
-  ['/analytics', 'Analytics', Analytics], ['/console', 'Advanced Console', Console], ['/connectivity', 'Printer Connectivity', Connectivity], ['/settings', 'Settings', Settings],
-] as const;
+// The 3D tools are large, so they load only when opened.
+const ColorStudio = lazy(() => import('./pages/ColorStudio'));
 
-const ICONS: Record<string, LucideIcon> = {
-  '/': LayoutDashboard, '/control': SlidersHorizontal, '/movement': Move3d, '/upload': UploadIcon, '/queue': ListOrdered,
-  '/library': LibraryIcon, '/nozzles': Wrench, '/filament': Box, '/monitoring': Activity, '/recovery': ShieldCheck,
-  '/history': HistoryIcon, '/colour': Palette, '/analytics': BarChart3, '/console': Terminal, '/connectivity': Cable, '/settings': SettingsIcon,
-};
-const TINTS: Record<string, string> = { Control: '#10b981', Printing: '#8b5cf6', Insights: '#3b82f6', System: '#f59e0b' };
-const GROUPS: [string, string[]][] = [
-  ['Control', ['/', '/control', '/movement', '/filament', '/nozzles']],
-  ['Printing', ['/colour', '/upload', '/queue', '/library']],
-  ['Insights', ['/monitoring', '/recovery', '/history', '/analytics']],
-  ['System', ['/connectivity', '/console', '/settings']],
+initTheme();
+
+const ROUTES: [string, React.ComponentType][] = [
+  ['/', Dashboard], ['/control', Control], ['/movement', Movement], ['/colour', ColorStudio], ['/upload', Upload], ['/queue', Queue],
+  ['/library', LibraryPage], ['/nozzles', Nozzles], ['/filament', Filament], ['/monitoring', Monitoring], ['/recovery', Recovery],
+  ['/history', History], ['/analytics', Analytics], ['/maintenance', Maintenance], ['/console', Console], ['/connectivity', Connectivity], ['/settings', Settings],
 ];
 
 interface AuthState {
@@ -49,170 +43,275 @@ interface AuthState {
   csrf: string | null; needs_setup_token: boolean;
 }
 
-export function toggleTheme() {
-  const dark = !document.documentElement.classList.contains('dark');
-  document.documentElement.classList.toggle('dark', dark);
-  try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch { /* not persisted */ }
-}
-let storedTheme: string | null = null;
-try { storedTheme = localStorage.getItem('theme'); } catch { /* use the system preference */ }
-document.documentElement.classList.toggle('dark',
-  storedTheme ? storedTheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
-
 export default function App() {
   const [auth, setAuth] = useState<AuthState | null>(null);
+  const [error, setError] = useState('');
   const refresh = useCallback(() => api<AuthState>('GET', '/auth/state').then((state) => {
     setCsrf(state.csrf ?? '');
+    setError('');
     setAuth(state);
-  }), []);
+  }).catch((e: Error) => setError(e.message)), []);
   useEffect(() => { setUnauthorizedHandler(() => void refresh()); void refresh(); }, [refresh]);
 
-  if (!auth) return <p className="p-8 text-center text-muted">Loading…</p>;
+  if (!auth) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center">
+        {error ? (
+          <div><p className="font-semibold">A1 Studio is not responding</p><p className="mb-3 text-[13px] text-muted">{error}</p><button className="btn" onClick={() => void refresh()}>Try again</button></div>
+        ) : <Brand />}
+      </div>
+    );
+  }
   if (!auth.authenticated) return <SignIn state={auth} done={refresh} />;
   return <StoreProvider><Shell username={auth.username!} signedOut={refresh} /></StoreProvider>;
+}
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="flex items-center justify-center gap-2.5">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden>
+        <rect width="24" height="24" rx="6" fill="var(--accent)" />
+        <path d="M6 7h12M8 7v3.5h8V7M11 10.5l1 2 1-2M6.5 17.5h11M9 17.5v-2h6v2" stroke="var(--accent-text)" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {!compact && <span className="text-[15px] font-semibold tracking-tight">A1 Studio</span>}
+    </div>
+  );
 }
 
 function SignIn({ state, done }: { state: AuthState; done: () => void }) {
   const [form, setForm] = useState({ username: '', password: '', again: '', setup_token: '' });
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const setup = !state.configured;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
     if (setup && form.password !== form.again) return setError('Passwords do not match');
+    setBusy(true);
     try {
       await api('POST', setup ? '/auth/setup' : '/auth/login', {
         username: form.username, password: form.password, setup_token: form.setup_token || null,
       });
       done();
     } catch (e) { setError((e as Error).message); }
+    setBusy(false);
   };
   const input = (key: keyof typeof form, label: string, type = 'text', autoComplete = 'off') => (
     <label className="block">
-      <span className="label">{label}</span>
-      <input className="field mt-1 w-full" type={type} autoComplete={autoComplete} required value={form[key]}
+      <span className="text-[13px] font-medium">{label}</span>
+      <input className="field mt-1 !h-9 w-full" type={type} autoComplete={autoComplete} required value={form[key]}
         onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
     </label>
   );
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <section className="hidden flex-col justify-between p-12 text-white lg:flex" style={{ background: 'linear-gradient(145deg,#064e3b,#0f766e 55%,#1e3a8a)' }}>
+    <main className="grid min-h-screen place-items-center p-4">
+      <div className="page-enter w-full max-w-[340px]">
         <Brand />
-        <div>
-          <h2 className="max-w-md text-4xl font-bold leading-tight">Your Bambu Lab A1, under your control.</h2>
-          <p className="mt-3 max-w-md text-white/75">Live monitoring, precise movement, a safe print queue and recovery help. Private, on your own network.</p>
-        </div>
-        <p className="text-sm text-white/60">LAN only. Never expose it to the internet.</p>
-      </section>
-      <section className="grid place-items-center p-4">
-        <form onSubmit={submit} className="card w-full max-w-sm space-y-4 !p-7">
-          <div className="lg:hidden"><Brand /></div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">{setup ? 'Welcome' : 'Welcome back'}</h1>
-            <p className="text-sm text-muted">{setup ? 'Create the administrator account.' : 'Sign in to continue.'}</p>
-          </div>
+        <h1 className="mt-6 text-center text-xl font-semibold tracking-tight">{setup ? 'Create your account' : 'Sign in'}</h1>
+        <p className="mt-1 text-center text-[13px] text-muted">{setup ? 'One administrator, stored on this computer.' : 'Your printer, on your own network.'}</p>
+        <form onSubmit={submit} className="card mt-5 space-y-3 !p-5">
           {input('username', 'Username', 'text', 'username')}
           {input('password', setup ? 'Password (10+ characters)' : 'Password', 'password', setup ? 'new-password' : 'current-password')}
           {setup && input('again', 'Repeat password', 'password', 'new-password')}
           {setup && state.needs_setup_token && input('setup_token', 'Setup token (shown in the server console)')}
-          {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
-          <button className="btn-primary w-full !py-2.5">{setup ? 'Create account' : 'Sign in'}</button>
+          {error && <p className="text-[13px] text-critical" role="alert">{error}</p>}
+          <button className="btn-primary !h-9 w-full" disabled={busy}>{setup ? 'Create account' : 'Sign in'}</button>
         </form>
-      </section>
+        <p className="mt-4 text-center text-xs text-muted">LAN only. Never expose A1 Studio to the internet.</p>
+      </div>
     </main>
   );
 }
 
-function Brand() {
+function Notifications() {
+  const [open, setOpen] = useState(false);
+  const { events } = useStore();
+  const [seen, setSeen] = useState(0);
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center rounded-xl text-sm font-black text-white shadow-lg" style={{ background: 'linear-gradient(135deg,#10b981,#0d9488)' }}>A1</span>
-      <span className="text-lg font-bold tracking-tight">A1 Studio</span>
+    <div className="relative">
+      <button className="btn-ghost btn-icon relative" aria-label="Notifications" title="Notifications" aria-expanded={open} onClick={() => { setOpen(!open); setSeen(events); }}>
+        <Bell size={16} />
+        {events > seen && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />}
+      </button>
+      {open && <><div className="fixed inset-0 z-30" onClick={() => setOpen(false)} /><NotificationList close={() => setOpen(false)} /></>}
     </div>
   );
 }
 
-function Shell({ username, signedOut }: { username: string; signedOut: () => void }) {
-  const { live, socketOpen, act } = useStore();
-  const [open, setOpen] = useState(false);
-  const location = useLocation();
-  useEffect(() => setOpen(false), [location.pathname]);
+function NotificationList({ close }: { close: () => void }) {
+  const { data } = useData<AppEvent[]>('/events');
+  return (
+    <div className="popover fixed right-2 top-13 z-40 w-[min(22rem,calc(100vw-1rem))]">
+      <div className="flex items-center justify-between border-b border-line px-3 py-2"><b className="text-[13px]">Activity</b><Link className="text-xs text-accent" to="/monitoring" onClick={close}>Monitoring</Link></div>
+      <ul className="divide-rows max-h-96 overflow-y-auto">
+        {data?.slice(0, 30).map((e) => (
+          <li key={e.id} className="flex gap-2 px-3 py-2 text-[13px]">
+            <i className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${e.level === 'error' ? 'bg-critical' : e.level === 'warning' ? 'bg-warning' : e.level === 'success' ? 'bg-good' : 'bg-line-strong'}`} />
+            <span className="min-w-0"><span className="block">{e.message}</span><span className="block text-xs text-muted">{when(e.ts)}</span></span>
+          </li>
+        ))}
+        {data && !data.length && <li className="px-3 py-6 text-center text-[13px] text-muted">Nothing has happened yet.</li>}
+      </ul>
+    </div>
+  );
+}
+
+function ConnectionStatus() {
+  const { live, socketOpen } = useStore();
   const status = live.status;
-  const [dot, text] = !socketOpen ? ['bg-red-500', 'Server unreachable']
-    : !status?.configured ? ['bg-gray-400', 'No printer configured']
-    : status.connected ? ['bg-green-500', status.telemetry.gcode_state ?? 'Connected']
-    : ['bg-red-500', 'Printer disconnected'];
+  const [tone, text] = !socketOpen ? ['bg-critical', 'Server unreachable']
+    : !status?.configured ? ['bg-line-strong', 'No printer configured']
+    : status.connected ? ['bg-good', status.telemetry.gcode_state ?? 'Connected']
+    : ['bg-critical', 'Printer disconnected'];
+  const t = status?.telemetry;
+  return (
+    <Link to="/connectivity" className="chip !h-8 !gap-2 !px-2.5 hover:border-line-strong" title={status?.configured ? `Via ${status.via.name}` : undefined}>
+      <i className={`h-2 w-2 rounded-full ${tone}`} />
+      <span className="max-w-40 truncate">{text}</span>
+      {status?.connected && t && (
+        <span className="hidden items-center gap-2 border-l border-line pl-2 tabular-nums text-muted md:flex">
+          <span>{t.nozzle_temp ?? '—'}°<span className="opacity-60"> nozzle</span></span>
+          <span>{t.bed_temp ?? '—'}°<span className="opacity-60"> bed</span></span>
+          {t.busy && <span className="text-ink">{t.progress ?? 0}%</span>}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function Shell({ username, signedOut }: { username: string; signedOut: () => void }) {
+  const { live, act } = useStore();
+  const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => stored('sidebar') === 'collapsed');
+  const [command, setCommand] = useState(false);
+  const [sim, setSim] = useState(false);
+  const [accent, setAccentState] = useState(document.documentElement.dataset.accent ?? 'iris');
+  const [dark, setDark] = useState(document.documentElement.classList.contains('dark'));
+  const location = useLocation();
+  const status = live.status;
+  const current = ITEMS.find((i) => i.path === location.pathname);
+
+  // Close the mobile drawer on navigation.
+  const [path, setPath] = useState(location.pathname);
+  if (path !== location.pathname) { setPath(location.pathname); setDrawer(false); }
+
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCommand((v) => !v); }
+      if (e.key === 'Escape') { setDrawer(false); setSim(false); }
+    };
+    window.addEventListener('keydown', keys);
+    const watch = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark')));
+    watch.observe(document.documentElement, { attributeFilter: ['class'] });
+    return () => { window.removeEventListener('keydown', keys); watch.disconnect(); };
+  }, []);
+  useEffect(() => { document.title = `${current?.label ?? 'A1 Studio'} · A1 Studio`; }, [current]);
+
+  const narrow = collapsed && !drawer;
+  const collapse = () => { write('sidebar', collapsed ? 'open' : 'collapsed'); setCollapsed(!collapsed); };
+
   return (
     <div className="min-h-screen lg:flex">
-      <nav className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-30 w-64 shrink-0 flex-col border-r border-line bg-panel lg:sticky lg:top-0 lg:flex lg:h-screen`}>
-        <div className="px-5 py-4"><Brand /></div>
-        <div className="flex-1 space-y-4 overflow-y-auto px-3 pb-3">
-          {GROUPS.map(([group, paths]) => (
-            <div key={group}>
-              <div className="label px-3 pb-1">{group}</div>
-              {paths.map((path) => {
-                const label = PAGES.find((p) => p[0] === path)![1];
-                const Icon = ICONS[path];
-                return (
-                  <NavLink key={path} to={path} end className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${isActive ? 'bg-accent/15 font-semibold text-accent' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
-                    <Icon size={18} aria-hidden style={{ color: TINTS[group] }} />{label}
-                  </NavLink>
-                );
-              })}
+      <nav aria-label="Main" className={`${drawer ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-40 shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-150 lg:sticky lg:top-0 lg:flex lg:h-screen ${narrow ? 'w-14' : 'w-60'}`}>
+        <div className={`flex h-14 items-center ${narrow ? 'justify-center' : 'justify-between pl-4 pr-2'}`}>
+          {!narrow && <Brand />}
+          <button className="btn-ghost btn-icon !hidden lg:!inline-flex" onClick={collapse} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
+          {NAV.map(([group, items]) => (
+            <div key={group} className={narrow ? 'border-t border-line py-1.5 first:border-0' : 'pt-3'}>
+              {!narrow && <div className="label px-2 pb-1">{group}</div>}
+              {items.map(({ path: to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} end title={narrow ? label : undefined} aria-label={label} className={({ isActive }) =>
+                  `relative flex h-8 items-center gap-2.5 rounded-md text-[13px] font-medium transition-colors ${narrow ? 'justify-center' : 'px-2'} ${isActive ? 'bg-panel-2 text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
+                  {({ isActive }) => (<>
+                    {isActive && <i className="absolute inset-y-1.5 -left-2 w-0.5 rounded-r bg-accent" />}
+                    <Icon size={16} className={`shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />
+                    {!narrow && label}
+                  </>)}
+                </NavLink>
+              ))}
             </div>
           ))}
         </div>
-        <div className="border-t border-line px-3 pt-3"><AccentPicker /></div>
-        <div className="flex items-center gap-2 p-3">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-accent/15 text-sm font-bold uppercase text-accent">{username[0]}</span>
-          <span className="min-w-0 flex-1 truncate text-sm"><span className="sr-only">Signed in as </span>{username}</span>
-          <button className="btn !px-2.5" onClick={toggleTheme} aria-label="Theme" title="Light / dark"><SunMoon size={16} /></button>
-          <button className="btn !px-2.5" aria-label="Sign out" title="Sign out" onClick={async () => (await act('/auth/logout')) && signedOut()}><LogOut size={16} /></button>
+        {!narrow && (
+          <div className="flex items-center justify-between border-t border-line px-4 py-2" role="group" aria-label="Accent colour">
+            <span className="text-xs text-muted">Accent</span>
+            <span className="flex gap-1.5">
+              {ACCENTS.map(([name, hex]) => (
+                <button key={name} aria-label={`${name} accent`} aria-pressed={accent === name} title={name}
+                  className={`h-4 w-4 cursor-pointer rounded-full ${accent === name ? 'ring-2 ring-ink/70 ring-offset-2 ring-offset-panel' : ''}`}
+                  style={{ background: hex }} onClick={() => { setAccent(name); setAccentState(name); }} />
+              ))}
+            </span>
+          </div>
+        )}
+        <div className={`flex items-center gap-2 border-t border-line p-2 ${narrow ? 'flex-col' : ''}`}>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-panel-2 text-xs font-semibold uppercase">{username[0]}</span>
+          {!narrow && <span className="min-w-0 flex-1 truncate text-[13px]"><span className="sr-only">Signed in as </span>{username}</span>}
+          <button className="btn-ghost btn-icon" aria-label="Sign out" title="Sign out" onClick={async () => (await act('/auth/logout')) && signedOut()}><LogOut size={15} /></button>
         </div>
       </nav>
-      {open && <div className="fixed inset-0 z-20 bg-black/50 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} />}
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-10 flex min-h-16 flex-wrap items-center gap-2.5 border-b border-line bg-panel/80 px-4 py-2.5 text-sm backdrop-blur-xl sm:px-6">
-          <button className="btn !px-2.5 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} /></button>
-          <span className="chip !py-1.5"><i className={`h-2 w-2 rounded-full ${dot} ${status?.connected ? 'animate-pulse' : ''}`} />{text}</span>
-          {status?.configured && (
-            <NavLink to="/connectivity" className="chip !hidden !py-1.5 hover:border-accent sm:!inline-flex">
-              <Cable size={13} aria-hidden />Via {status.via.name}{status.via.type === 'gateway' && (status.via.online ? '' : ' (offline)')}
-            </NavLink>
-          )}
-          {status?.simulated && <span className="chip !border-amber-500/60 !py-1.5 text-amber-600 dark:text-amber-400">SIMULATION<span className="hidden sm:inline"> — no real printer</span></span>}
-          {status?.connected && (
-            <span className="chip !hidden !py-1.5 tabular-nums md:!inline-flex">
-              <Gauge size={13} aria-hidden />Nozzle {status.telemetry.nozzle_temp ?? '—'}° · Bed {status.telemetry.bed_temp ?? '—'}°
-              {status.telemetry.busy && ` · ${status.telemetry.progress ?? 0}%`}
-            </span>
-          )}
-          {live.transfer && <span className="chip">Uploading {Math.round((100 * live.transfer.sent) / live.transfer.total)}%</span>}
-          <div className="ml-auto flex gap-2">
+      {drawer && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setDrawer(false)} />}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-panel px-3 sm:px-5">
+          <button className="btn-ghost btn-icon lg:!hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu size={18} /></button>
+          <ConnectionStatus />
+          {live.transfer && <Badge tone="accent">Uploading {Math.round((100 * live.transfer.sent) / Math.max(1, live.transfer.total))}%</Badge>}
+          <div className="ml-auto flex items-center gap-1">
             {status?.telemetry.busy && (
-              <button className="btn-danger" onClick={() => act('/control/stop', {}, { success: 'Stop sent' })}>Stop print</button>
+              <button className="btn-danger mr-1" onClick={() => act('/control/stop', {}, { success: 'Stop sent' })}><CircleStop size={15} aria-hidden /><span className="hidden sm:inline">Stop print</span><span className="sr-only sm:hidden">Stop print</span></button>
             )}
-            <button className="btn !px-2.5" aria-label="Full screen" title="Full screen"
+            <button className="btn !hidden !text-muted md:!inline-flex" onClick={() => setCommand(true)}><Search size={14} aria-hidden />Search<kbd className="ml-2 text-[11px]">Ctrl K</kbd></button>
+            <Notifications />
+            <button className="btn-ghost btn-icon" onClick={toggleTheme} aria-label="Theme" title="Light / dark">{dark ? <Sun size={16} /> : <Moon size={16} />}</button>
+            <button className="btn-ghost btn-icon !hidden sm:!inline-flex" aria-label="Full screen" title="Full screen"
               onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>
-              <Maximize size={16} />
+              <Maximize size={15} />
             </button>
           </div>
         </header>
-        <main className="p-4 sm:p-6">
+        {status?.simulated && (
+          <div className="flex items-center gap-2 border-b border-warning/30 bg-warning/10 px-3 py-1.5 text-xs sm:px-5" role="status">
+            <FlaskConical size={14} className="shrink-0 text-warning" aria-hidden />
+            <span><b>SIMULATION</b> — no real printer. Every reading is made up.</span>
+            <button className="btn ml-auto !h-6 !px-2 !text-xs" onClick={() => setSim(true)}>Scenarios</button>
+          </div>
+        )}
+        <main className="flex-1 p-3 pb-20 sm:p-5 lg:pb-5">
           {status?.connected && status.telemetry.developer_mode === false && (
-            <div className="card mb-4 !border-red-500 text-sm">
+            <div className="card mb-4 !border-critical text-[13px]" role="alert">
               Developer Mode is off, so the printer will reject control commands. Enable LAN Only Mode, then Developer Mode, on the printer.
             </div>
           )}
-          <Suspense fallback={<p className="p-8 text-center text-muted">Loading…</p>}>
-          <Routes>
-            {PAGES.map(([path, , Component]) => <Route key={path} path={path} element={<Component />} />)}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<div className="space-y-4"><Skeleton className="h-8 w-48" /><Skeleton className="h-[60vh]" /></div>}>
+            <Routes>
+              {ROUTES.map(([route, Component]) => <Route key={route} path={route} element={<Component />} />)}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
           </Suspense>
         </main>
+        {status?.telemetry.busy && location.pathname !== '/' && (
+          <Link to="/" className="fixed bottom-16 left-3 z-20 flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-xs sm:hidden" style={{ boxShadow: 'var(--shadow-pop)' }}>
+            <i className="h-2 w-2 rounded-full bg-good" />{status.telemetry.progress ?? 0}% · {duration((status.telemetry.remaining_min ?? 0) * 60)} left
+          </Link>
+        )}
       </div>
+
+      <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-panel lg:hidden">
+        {([['/', 'Home', LayoutDashboard], ['/control', 'Printer', SlidersHorizontal], ['/colour', 'Studio', Palette], ['/library', 'Files', Library]] as const).map(([to, label, Icon]) => (
+          <NavLink key={to} to={to} end className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`}>
+            <Icon size={18} aria-hidden />{label}
+          </NavLink>
+        ))}
+        <button className="flex cursor-pointer flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted" onClick={() => setDrawer(true)}><Menu size={18} aria-hidden />More</button>
+      </nav>
+
+      <CommandMenu open={command} close={() => setCommand(false)} />
+      {sim && <SimPanel close={() => setSim(false)} />}
     </div>
   );
 }

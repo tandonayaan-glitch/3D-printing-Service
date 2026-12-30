@@ -1,3 +1,4 @@
+import { ArrowDownLeft, ArrowUpRight, Lock, RefreshCw, Send } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Card, Empty, Page } from '../components/ui';
 import { api } from '../lib/api';
@@ -16,7 +17,7 @@ function Feed() {
         <div className="max-h-96 space-y-1 overflow-auto font-mono text-xs">
           {data?.messages.slice().reverse().map((m, i) => (
             <details key={`${m.ts}-${i}`}>
-              <summary className="cursor-pointer truncate">{m.dir === 'out' ? '→' : '←'} {new Date(m.ts * 1000).toLocaleTimeString()} {JSON.stringify(m.payload).slice(0, 90)}</summary>
+              <summary className="cursor-pointer truncate">{m.dir === 'out' ? <ArrowUpRight size={11} className="mr-1 inline text-accent" aria-label="sent" /> : <ArrowDownLeft size={11} className="mr-1 inline text-good" aria-label="received" />}{new Date(m.ts * 1000).toLocaleTimeString()} {JSON.stringify(m.payload).slice(0, 90)}</summary>
               <pre className="whitespace-pre-wrap break-all">{JSON.stringify(m.payload, null, 2)}</pre>
             </details>
           ))}
@@ -54,25 +55,34 @@ export default function Console() {
   };
 
   return (
-    <Page title="Advanced Console">
+    <Page title="Advanced Console" description="Allowlisted G-code and the raw printer messages." actions={enabled && <>
+      <button className="btn" onClick={() => act('/console/refresh', {}, { success: 'Full status requested' })}><RefreshCw size={14} aria-hidden />Request full status</button>
+      <button className="btn" onClick={() => toggle(false)}>Disable console</button>
+    </>}>
       {!enabled ? (
-        <Card title="Disabled">
-          <p className="mb-3 text-sm">Raw commands can damage the printer. Enter your password to enable the console.</p>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); toggle(true); }}>
-            <input className="field" type="password" autoComplete="current-password" aria-label="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <button className="btn-danger">Enable</button>
-          </form>
+        <Card>
+          <div className="mx-auto max-w-sm py-4 text-center">
+            <span className="mx-auto grid h-10 w-10 place-items-center rounded-lg border border-line bg-panel-2"><Lock size={18} aria-hidden /></span>
+            <h2 className="mt-3 font-semibold">The console is locked</h2>
+            <p className="mt-1 text-[13px] text-muted">Raw commands can damage the printer. Enter your password to enable it.</p>
+            <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void toggle(true); }}>
+              <input className="field min-w-0 flex-1" type="password" autoComplete="current-password" aria-label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button className="btn-danger">Enable</button>
+            </form>
+          </div>
         </Card>
       ) : (
         <>
-          <Card title="G-code" actions={<><button className="btn" onClick={() => act('/console/refresh', {}, { success: 'Full status requested' })}>Request full status</button><button className="btn" onClick={() => toggle(false)}>Disable console</button></>}>
+          <Card title="Send G-code">
             <form onSubmit={send}>
-              <textarea className="field h-24 w-full font-mono" value={gcode} onChange={(e) => check(e.target.value)} aria-label="G-code" placeholder="M400" />
-              {verdict?.lines.map((l, i) => (
-                <div key={i} className={`text-xs ${l.risk === 'blocked' ? 'text-red-500' : l.risk === 'safe' ? 'text-muted' : 'text-amber-600 dark:text-amber-400'}`}>{l.line}: {l.risk} — {l.note}</div>
-              ))}
-              <button className="btn-primary mt-2" disabled={!verdict || verdict.risk === 'blocked'}>Send</button>
-              <p className="mt-2 text-xs text-muted">Only allowlisted commands can be sent. Endstop, cold-extrusion, motor-current, flash and firmware commands are always blocked.</p>
+              <textarea className="field h-28 w-full !border-zinc-800 !bg-[#0c0c10] font-mono !text-zinc-100" spellCheck={false} value={gcode} onChange={(e) => check(e.target.value)} aria-label="G-code" placeholder="M400" />
+              <div className="mt-1 font-mono text-xs">
+                {verdict?.lines.map((l, i) => (
+                  <div key={i} className={l.risk === 'blocked' ? 'text-critical' : l.risk === 'safe' ? 'text-muted' : 'text-warning'}>{l.line}: {l.risk} — {l.note}</div>
+                ))}
+              </div>
+              <button className="btn-primary mt-2" disabled={!verdict || verdict.risk === 'blocked'}><Send size={14} aria-hidden />Send</button>
+              <p className="mt-2 text-xs text-muted">Only allowlisted commands can be sent. Endstop, coordinate-reset, cold-extrusion, motor-current, flash and firmware commands are always blocked.</p>
             </form>
           </Card>
           <Feed />
@@ -80,12 +90,12 @@ export default function Console() {
       )}
       <Card title="Command history">
         {commands.data?.length ? (
-          <div className="max-h-96 overflow-auto text-sm">
+          <div className="divide-rows max-h-96 overflow-auto text-[13px]">
             {commands.data.map((c) => (
-              <details key={c.id} className="border-t border-line py-1">
-                <summary className="cursor-pointer">{c.action} · <span className={c.status === 'rejected' ? 'text-red-500' : 'text-muted'}>{c.status}</span> · <span className="text-muted">{when(c.ts)}</span></summary>
+              <details key={c.id} className="py-1.5">
+                <summary className="cursor-pointer">{c.action} · <span className={c.status === 'rejected' ? 'text-critical' : 'text-muted'}>{c.status}</span> · <span className="text-muted">{when(c.ts)}</span></summary>
                 {c.detail && <p className="text-xs">{c.detail}</p>}
-                <pre className="whitespace-pre-wrap break-all text-xs">{c.payload}</pre>
+                <pre className="whitespace-pre-wrap break-all font-mono text-xs">{c.payload}</pre>
               </details>
             ))}
           </div>
