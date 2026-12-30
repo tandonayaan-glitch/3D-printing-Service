@@ -9,9 +9,8 @@ import copy
 import re
 import shutil
 import threading
-import time
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from .camera import FrameSource
 from .ftps import StorageError
@@ -85,7 +84,7 @@ class SimulatedPrinter:
         self.online = False
         self._elapsed = 0.0
         self._nozzle, self._bed = AMBIENT, AMBIENT
-        self.data = {
+        self.data: dict[str, Any] = {
             "gcode_state": "IDLE", "mc_percent": 0, "mc_remaining_time": 0, "layer_num": 0,
             "total_layer_num": 0, "nozzle_temper": AMBIENT, "nozzle_target_temper": 0,
             "bed_temper": AMBIENT, "bed_target_temper": 0, "cooling_fan_speed": "0",

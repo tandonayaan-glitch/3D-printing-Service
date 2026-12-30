@@ -34,6 +34,6 @@ def check_serial(sock: ssl.SSLSocket, serial: str) -> None:
     certificate = sock.getpeercert()
     if not certificate:
         raise ssl.SSLError("Printer sent no certificate")
-    names = [value for rdn in certificate.get("subject", ()) for key, value in rdn if key == "commonName"]
+    names = [value for rdn in certificate.get("subject", ()) for key, value in rdn if key == "commonName"]  # type: ignore[str-unpack]
     if not names or names[0].upper() != serial.upper():
         raise ssl.SSLError("Certificate serial does not match the configured serial number")

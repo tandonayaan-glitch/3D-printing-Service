@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Card } from '../components/ui';
 import { useStore } from '../lib/store';
-import { export3mf, load3mf, loadStl, MAX_TRIANGLES, neighbours, SAMPLES, settle, subdivide, type Triangles } from './mesh';
+import { export3mf, load3mf, loadStl, MAX_TRIANGLES, neighbours, repaint3mf, SAMPLES, settle, subdivide, type Source, type Triangles } from './mesh';
 import { COLOURS, colourName, rgb } from './palette';
 import { createScene } from './scene';
 import { Swatches } from './Swatches';
@@ -17,7 +17,7 @@ export default function PaintTool() {
   const { live, toast } = useStore();
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<ReturnType<typeof createScene>>(null);
-  const model = useRef<{ mesh: THREE.Mesh; triangles: Triangles; paint: Uint8Array; near: number[][] }>(null);
+  const model = useRef<{ mesh: THREE.Mesh; triangles: Triangles; paint: Uint8Array; near: number[][]; source?: Source }>(null);
   const undo = useRef<Uint8Array[]>([]);
   const redo = useRef<Uint8Array[]>([]);
   const [palette, setPalette] = useState(DEFAULTS);
@@ -26,7 +26,7 @@ export default function PaintTool() {
   const [radius, setRadius] = useState(5);
   const [angle, setAngle] = useState(30);
   const [bands, setBands] = useState(4);
-  const [info, setInfo] = useState({ name: '', triangles: 0, used: [] as number[] });
+  const [info, setInfo] = useState({ name: '', triangles: 0, used: [] as number[], projectFilaments: 0, fromFile: false });
   const settings = useRef({ tool, active, radius, angle, palette });
   settings.current = { tool, active, radius, angle, palette };
 
@@ -42,9 +42,10 @@ export default function PaintTool() {
   }, []);
   const refreshInfo = useCallback((name?: string) => setInfo((old) => ({
     name: name ?? old.name, triangles: model.current?.paint.length ?? 0, used: [...new Set(model.current?.paint)].sort((a, b) => a - b),
+    projectFilaments: model.current?.source?.colours.length ?? 0, fromFile: !!model.current?.source,
   })), []);
 
-  const show = useCallback((triangles: Triangles, name: string, paint?: Uint8Array) => {
+  const show = useCallback((triangles: Triangles, name: string, paint?: Uint8Array, source?: Source) => {
     const v = view.current!;
     if (model.current) { v.scene.remove(model.current.mesh); model.current.mesh.geometry.dispose(); }
     const geometry = new THREE.BufferGeometry();
@@ -53,7 +54,7 @@ export default function PaintTool() {
     geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: THREE.DoubleSide, flatShading: true }));
     v.scene.add(mesh);
-    model.current = { mesh, triangles, paint: paint ?? new Uint8Array(triangles.length / 9), near: neighbours(triangles) };
+    model.current = { mesh, triangles, paint: paint ?? new Uint8Array(triangles.length / 9), near: neighbours(triangles), source };
     undo.current = []; redo.current = [];
     geometry.computeBoundingBox();
     v.frame(geometry.boundingBox!);
@@ -105,6 +106,8 @@ export default function PaintTool() {
       while (queue.length) {
         const f = queue.pop()!;
         m.paint[f] = value;
+        // Copies of an object share one mesh in the file, so they are painted together.
+        if (m.source) for (let other = m.source.twin[f]; other !== f; other = m.source.twin[other]) m.paint[other] = value;
         const n = t === 'fill' ? normal(f) : null;
         for (const next of m.near[f]) {
           if (seen.has(next)) continue;
@@ -136,15 +139,22 @@ export default function PaintTool() {
     try {
       if (file.size > 80e6) throw new Error('Choose a model under 80 MB');
       const data = await file.arrayBuffer();
-      const { triangles, paint } = /\.3mf$/i.test(file.name) ? load3mf(data) : { triangles: loadStl(data), paint: undefined };
+      const loaded = /\.3mf$/i.test(file.name) ? load3mf(data) : undefined;
+      const triangles = loaded?.triangles ?? loadStl(data);
       if (!triangles.length || triangles.length / 9 > MAX_TRIANGLES) throw new Error(`Models need 1 to ${MAX_TRIANGLES.toLocaleString()} triangles`);
+      const paint = loaded?.paint;
       const needed = paint ? paint.reduce((a, b) => Math.max(a, b), 0) + 1 : 0;
-      if (needed > palette.length) setPalette([...palette, ...COLOURS.slice(6, 6 + needed - palette.length).map((c) => c[1])]);
-      show(settle(triangles), file.name, paint);
+      const next = [...palette];
+      loaded?.source.colours.forEach((c, i) => { next[i] = c; });
+      while (next.length < needed) next.push(COLOURS[(6 + next.length) % COLOURS.length][1]);
+      setPalette(next);
+      settings.current.palette = next;
+      show(settle(triangles), file.name, paint, loaded?.source);
     } catch (error) { toast((error as Error).message, 'error'); }
   };
   const refine = () => {
     const m = model.current!;
+    if (m.source) return toast('A finer mesh would rebuild the 3MF and lose its objects and settings. Use it with STL files.', 'warning');
     if (m.paint.length * 4 > MAX_TRIANGLES) return toast('This mesh is already as fine as it can get', 'warning');
     const paint = new Uint8Array(m.paint.length * 4);
     m.paint.forEach((slot, f) => paint.fill(slot, f * 4, f * 4 + 4));
@@ -168,6 +178,13 @@ export default function PaintTool() {
     link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  const savePainted = () => {
+    const m = model.current;
+    if (!m) return;
+    try {
+      save(new Blob([(m.source ? repaint3mf(m.source, m.paint) : export3mf(m.triangles, m.paint)) as BlobPart]), `${stem}_painted.3mf`);
+    } catch (error) { toast((error as Error).message, 'error'); }
   };
   const stem = info.name.replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '_') || 'model';
   const slots = live.status?.telemetry.trays.filter((t) => t.id !== 254 && t.color) ?? [];
@@ -221,11 +238,15 @@ export default function PaintTool() {
             {Object.keys(SAMPLES).map((n) => <button key={n} className="btn" onClick={() => show(SAMPLES[n](), `${n} (practice shape)`)}>{n}</button>)}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button className="btn-primary" onClick={() => model.current && save(new Blob([export3mf(model.current.triangles, model.current.paint) as BlobPart]), `${stem}_painted.3mf`)}>Save painted 3MF</button>
+            <button className="btn-primary" onClick={savePainted}>Save painted 3MF</button>
             <button className="btn" onClick={() => view.current?.renderer.domElement.toBlob((b) => b && save(b, `${stem}.png`))}>Save picture</button>
           </div>
           <div className="mt-3 text-xs text-muted">
+            {info.fromFile ? 'Saving keeps your file’s objects, plates and settings and changes only the paint. ' : ''}
             To print it: open the saved 3MF in Bambu Studio, set these filament colours, slice, export the plate and upload it here.
+            {info.projectFilaments > 0 && info.used.some((s) => s >= info.projectFilaments) && (
+              <p className="mt-1 text-amber-600 dark:text-amber-400">This project lists {info.projectFilaments} filament(s). Add the extra filaments in Bambu Studio before slicing.</p>
+            )}
             <ul className="mt-1 space-y-0.5">{info.used.map((s) => <li key={s} className="flex items-center gap-2"><i className="h-3 w-3 rounded-full border border-line" style={{ background: palette[s] }} />Filament {s + 1}: {colourName(palette[s] ?? '#000000')}</li>)}</ul>
           </div>
         </Card>

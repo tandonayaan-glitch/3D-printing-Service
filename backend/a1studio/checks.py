@@ -19,7 +19,9 @@ def resolve_mapping(plate: dict, telemetry: dict, options: dict) -> tuple[bool, 
         return False, []
     highest = max((f["id"] for f in plate["filaments"]), default=1)
     mapping = list(mapping[:highest]) + [-1] * (highest - len(mapping[:highest]))
-    return True, mapping
+    # Positions the plate does not use never carry a slot number to the printer.
+    used = {f["id"] for f in plate["filaments"]}
+    return True, [slot if i + 1 in used else -1 for i, slot in enumerate(mapping)]
 
 
 def check_plate(db: Database, plate: dict, telemetry: dict, options: dict) -> tuple[list[str], list[str]]:

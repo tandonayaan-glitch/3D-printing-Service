@@ -117,6 +117,9 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
                 and not services.auth.get_session(request.cookies.get(COOKIE), touch=False):
             return error(401, "auth", "Sign in required")
         length = request.headers.get("content-length")
+        if length is None and "transfer-encoding" in request.headers:
+            # A chunked body has no size to check, so it could be of any size.
+            return error(411, "invalid", "Content-Length is required")
         limit = 64 * 1024
         if path == "/api/files":
             limit = (services.settings.max_upload_mb + 1) * 1024 * 1024

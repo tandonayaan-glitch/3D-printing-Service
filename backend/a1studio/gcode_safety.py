@@ -68,6 +68,9 @@ def classify_line(line: str) -> tuple[str, str]:
         if line in ("M1002 PUSH_REF_MODE", "M1002 POP_REF_MODE"):
             return "safe", "save/restore positioning mode"
         return "blocked", "undocumented Bambu macro"
+    if code == "G92" and set(args) != {"E"}:
+        # Redefining X/Y/Z would let later moves run past the soft endstops.
+        return "blocked", "G92 may only reset the extruder (G92 E0)"
     if code in ("M104", "M140"):
         limit = model.NOZZLE_MAX if code == "M104" else model.BED_MAX
         value = args.get("S")
@@ -82,9 +85,10 @@ def classify_line(line: str) -> tuple[str, str]:
     if code in MOTION:
         for axis, limit in (("X", 256), ("Y", 256), ("Z", 256), ("E", 100)):
             value = args.get(axis)
-            if value is not None and abs(value) > limit:
+            if value is not None and abs(float(value)) > limit:
                 return "blocked", f"{axis} beyond {limit}"
-        if args.get("F") is not None and not 0 < args["F"] <= 30000:
+        feed = args.get("F")
+        if feed is not None and not 0 < feed <= 30000:
             return "blocked", "feed rate out of range"
         if code != "G28" and "E" in args:
             return "extrude", "moves filament"

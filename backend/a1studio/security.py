@@ -114,7 +114,7 @@ class AuthService:
             _hasher.verify(stored, password)
         except (VerifyMismatchError, VerificationError, InvalidHashError):
             return False
-        return bool(user) and secrets.compare_digest(
+        return user is not None and secrets.compare_digest(
             user["username"].encode(), username.strip().encode()
         )
 

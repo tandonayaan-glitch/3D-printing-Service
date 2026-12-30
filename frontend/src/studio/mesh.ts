@@ -59,7 +59,7 @@ export function loadStl(buffer: ArrayBuffer): Triangles {
   return new Float32Array(geometry.getAttribute('position').array);
 }
 
-interface Obj { vertices: number[]; triangles: number[]; paint: number[]; components: { key: string; matrix: THREE.Matrix4 }[] }
+interface Obj { name: string; first: number; vertices: number[]; triangles: number[]; codes: (string | null)[]; components: { key: string; part: string; matrix: THREE.Matrix4 }[] }
 
 const matrixOf = (text: string | null) => {
   const m = new THREE.Matrix4();
@@ -69,50 +69,141 @@ const matrixOf = (text: string | null) => {
   return m.set(v[0], v[3], v[6], v[9], v[1], v[4], v[7], v[10], v[2], v[5], v[8], v[11], 0, 0, 0, 1);
 };
 
-export function load3mf(buffer: ArrayBuffer): { triangles: Triangles; paint: Uint8Array } {
+/** Everything needed to write paint back into the file it came from. */
+export interface Source {
+  files: Record<string, Uint8Array>;
+  /** For each shown triangle: the model file it lives in and its position among that file's triangles. */
+  file: string[];
+  index: Int32Array;
+  /** Triangles that are copies of each other (instances share one mesh), as a ring. */
+  twin: Int32Array;
+  initial: Uint8Array;
+  /** Filament colours of the project, if it records them. */
+  colours: string[];
+}
+export interface Loaded { triangles: Triangles; paint: Uint8Array; source: Source }
+
+const tags = (node: Element | Document, tag: string) => Array.from(node.getElementsByTagNameNS('*', tag));
+const xmlOf = (data: Uint8Array) => new DOMParser().parseFromString(strFromU8(data), 'application/xml');
+const metadata = (node: Element, key: string) => Array.from(node.children).find((c) => c.localName === 'metadata' && c.getAttribute('key') === key)?.getAttribute('value');
+
+/** Bambu Studio keeps each object's default filament and part types beside the model. */
+function modelSettings(data: Uint8Array | undefined) {
+  const extruder = new Map<string, number>(), skip = new Set<string>();
+  if (!data) return { extruder, skip };
+  for (const object of tags(xmlOf(data), 'object')) {
+    const id = object.getAttribute('id')!;
+    extruder.set(id, Number(metadata(object, 'extruder') ?? 1));
+    for (const part of tags(object, 'part')) {
+      const key = `${id}/${part.getAttribute('id')}`;
+      const own = metadata(part, 'extruder');
+      if (own && Number(own) > 0) extruder.set(key, Number(own));
+      // Modifiers, blockers and negative volumes are not printed surfaces.
+      if (part.getAttribute('subtype') && part.getAttribute('subtype') !== 'normal_part') skip.add(key);
+    }
+  }
+  return { extruder, skip };
+}
+
+function projectColours(data: Uint8Array | undefined): string[] {
+  try {
+    const list = JSON.parse(strFromU8(data!)).filament_colour as unknown;
+    return Array.isArray(list) ? list.filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}/i.test(c)).map((c) => c.slice(0, 7).toUpperCase()).slice(0, 16) : [];
+  } catch { return []; }
+}
+
+export function load3mf(buffer: ArrayBuffer): Loaded {
   let total = 0;
   const files = unzipSync(new Uint8Array(buffer), {
-    filter: (f) => { const wanted = f.name.endsWith('.model'); if (wanted) total += f.originalSize; if (total > 300e6) throw new Error('Model is too large'); return wanted; },
+    filter: (f) => { total += f.originalSize; if (total > 400e6) throw new Error('Model is too large'); return true; },
   });
   const objects = new Map<string, Obj>();
-  const items: { key: string; matrix: THREE.Matrix4 }[] = [];
+  const items: { key: string; id: string; matrix: THREE.Matrix4 }[] = [];
   const clean = (p: string) => p.replace(/^\//, '');
   const main = Object.keys(files).find((n) => /(^|\/)3dmodel\.model$/i.test(n));
   if (!main) throw new Error('No model inside this 3MF');
+  const settings = modelSettings(files['Metadata/model_settings.config']);
   for (const [name, data] of Object.entries(files)) {
-    const xml = new DOMParser().parseFromString(strFromU8(data), 'application/xml');
-    const tags = (node: Element | Document, tag: string) => Array.from(node.getElementsByTagNameNS('*', tag));
+    if (!name.endsWith('.model')) continue;
+    const xml = xmlOf(data);
     const ref = (el: Element) => `${clean(el.getAttribute('p:path') ?? name)}#${el.getAttribute('objectid')}`;
+    let ordinal = 0;
     for (const object of tags(xml, 'object')) {
-      const entry: Obj = { vertices: [], triangles: [], paint: [], components: [] };
+      const entry: Obj = { name, first: ordinal, vertices: [], triangles: [], codes: [], components: [] };
       for (const v of tags(object, 'vertex')) entry.vertices.push(Number(v.getAttribute('x')), Number(v.getAttribute('y')), Number(v.getAttribute('z')));
       for (const tri of tags(object, 'triangle')) {
         entry.triangles.push(Number(tri.getAttribute('v1')), Number(tri.getAttribute('v2')), Number(tri.getAttribute('v3')));
-        // Whole-triangle paint only; Bambu Studio's partly painted triangles load as filament 1.
-        entry.paint.push(Math.max(0, PAINT_CODES.indexOf(tri.getAttribute('paint_color') ?? '')));
+        entry.codes.push(tri.getAttribute('paint_color'));
+        ordinal++;
       }
-      for (const c of tags(object, 'component')) entry.components.push({ key: ref(c), matrix: matrixOf(c.getAttribute('transform')) });
+      for (const c of tags(object, 'component')) entry.components.push({ key: ref(c), part: c.getAttribute('objectid')!, matrix: matrixOf(c.getAttribute('transform')) });
       objects.set(`${name}#${object.getAttribute('id')}`, entry);
     }
-    if (name === main) for (const item of tags(xml, 'item')) items.push({ key: ref(item), matrix: matrixOf(item.getAttribute('transform')) });
+    if (name === main) for (const item of tags(xml, 'item')) items.push({ key: ref(item), id: item.getAttribute('objectid')!, matrix: matrixOf(item.getAttribute('transform')) });
   }
-  const out: number[] = [];
-  const paint: number[] = [];
+  const out: number[] = [], paint: number[] = [], file: string[] = [], index: number[] = [];
   const point = new THREE.Vector3();
-  const emit = (key: string, matrix: THREE.Matrix4, depth: number) => {
+  const emit = (key: string, matrix: THREE.Matrix4, extruder: number, id: string, depth: number) => {
     const object = objects.get(key);
     if (!object || depth > 8) return;
-    for (const index of object.triangles) {
-      point.fromArray(object.vertices, index * 3).applyMatrix4(matrix);
-      out.push(point.x, point.y, point.z);
+    object.codes.forEach((code, t) => {
+      for (let k = 0; k < 3; k++) {
+        point.fromArray(object.vertices, object.triangles[t * 3 + k] * 3).applyMatrix4(matrix);
+        out.push(point.x, point.y, point.z);
+      }
       if (out.length > MAX_TRIANGLES * 9) throw new Error('Model has too many triangles');
+      // Whole-triangle paint is shown; partly painted triangles show the object's filament but are kept.
+      const painted = code ? PAINT_CODES.indexOf(code) : -1;
+      paint.push(painted >= 0 ? painted : Math.min(15, Math.max(0, extruder - 1)));
+      file.push(object.name);
+      index.push(object.first + t);
+    });
+    for (const c of object.components) {
+      const partKey = `${id}/${c.part}`;
+      if (settings.skip.has(partKey)) continue;
+      emit(c.key, matrix.clone().multiply(c.matrix), settings.extruder.get(partKey) ?? extruder, id, depth + 1);
     }
-    for (const slot of object.paint) paint.push(slot);
-    for (const c of object.components) emit(c.key, matrix.clone().multiply(c.matrix), depth + 1);
   };
-  items.forEach((i) => emit(i.key, i.matrix, 0));
+  items.forEach((i) => emit(i.key, i.matrix, settings.extruder.get(i.id) ?? 1, i.id, 0));
   if (!out.length) throw new Error('This 3MF contains no printable mesh (export the model, not a sliced plate)');
-  return { triangles: new Float32Array(out), paint: Uint8Array.from(paint) };
+  const twin = Int32Array.from({ length: paint.length }, (_, f) => f);
+  const last = new Map<string, number>();
+  for (let f = 0; f < paint.length; f++) {
+    const key = `${file[f]}:${index[f]}`, other = last.get(key);
+    if (other !== undefined) { twin[f] = twin[other]; twin[other] = f; }
+    last.set(key, f);
+  }
+  const initial = Uint8Array.from(paint);
+  return {
+    triangles: new Float32Array(out), paint: initial.slice(),
+    source: { files, file, index: Int32Array.from(index), twin, initial, colours: projectColours(files['Metadata/project_settings.config']) },
+  };
+}
+
+/** The original archive with only the changed triangles' paint_color rewritten.
+ *  Objects, plates, settings, metadata and untouched paint stay exactly as they were. */
+export function repaint3mf(source: Source, paint: Uint8Array): Uint8Array {
+  const changes = new Map<string, Map<number, number>>();
+  for (let f = 0; f < paint.length; f++) {
+    if (paint[f] === source.initial[f]) continue;
+    let wanted = changes.get(source.file[f]);
+    if (!wanted) changes.set(source.file[f], (wanted = new Map()));
+    wanted.set(source.index[f], paint[f]);
+  }
+  const files = { ...source.files };
+  for (const [name, wanted] of changes) {
+    let ordinal = 0, applied = 0;
+    const text = strFromU8(files[name]).replace(/<(?:[\w-]+:)?triangle(?=[\s/>])[^>]*>/g, (tag) => {
+      const slot = wanted.get(ordinal++);
+      if (slot === undefined) return tag;
+      applied++;
+      const bare = tag.replace(/\s+paint_color\s*=\s*("[^"]*"|'[^']*')/, '');
+      return bare.replace(/\s*(\/?)>$/, ` paint_color="${PAINT_CODES[slot]}"$1>`);
+    });
+    if (applied !== wanted.size) throw new Error('This 3MF has a layout that cannot be repainted safely');
+    files[name] = strToU8(text);
+  }
+  return zipSync(files);
 }
 
 /** A standard 3MF with Bambu Studio's per-triangle paint. */
@@ -144,7 +235,7 @@ export function export3mf(t: Triangles, paint: Uint8Array): Uint8Array {
 }
 
 /* Built-in practice shapes (our own). */
-const soup = (g: THREE.BufferGeometry) => new Float32Array(g.toNonIndexed().getAttribute('position').array);
+const soup = (g: THREE.BufferGeometry) => new Float32Array((g.index ? g.toNonIndexed() : g).getAttribute('position').array);
 export const SAMPLES: Record<string, () => Triangles> = {
   Vase: () => {
     const profile = Array.from({ length: 48 }, (_, i) => { const h = (i / 47) * 80; return new THREE.Vector2(22 + 9 * Math.sin((h / 80) * Math.PI * 1.6) - (h / 80) * 5, h); });

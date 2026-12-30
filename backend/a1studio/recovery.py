@@ -8,8 +8,8 @@ to trigger it has been verified.
 from __future__ import annotations
 
 import json
-import threading
 import time
+from typing import Callable
 
 from .control import ControlService
 from .db import Database
@@ -63,7 +63,7 @@ class RecoveryService:
         self._last_saved = 0.0
         monitor.hold = self.holds
         monitor.finished_hooks.append(self.print_finished)
-        self.printer_identity = lambda: (None, None)  # (serial, gateway id)
+        self.printer_identity: Callable[[], tuple[str | None, str | None]] = lambda: (None, None)  # (serial, gateway id)
 
     # -- settings and storage --------------------------------------------------
     def settings(self) -> dict:
@@ -98,7 +98,7 @@ class RecoveryService:
                 "recovery_sessions", print_id=record["id"], state="PRINTING", printer_serial=serial,
                 gateway_id=gateway, file_sha256=file["sha256"] if file else None, updated_at=time.time(),
             )
-            row = self.db.one("SELECT * FROM recovery_sessions WHERE print_id=?", (record["id"],))
+            row = self.db.row("SELECT * FROM recovery_sessions WHERE print_id=?", (record["id"],))
         row["record"] = record
         row["last"] = json.loads(row["last"])
         return row
@@ -337,7 +337,7 @@ class RecoveryService:
     def _resume(self, session: dict) -> None:
         """Must be called without the lock held."""
         try:
-            self.control.resume()
+            self.control.resume(confirm=True)
         except Refused as exc:
             with self._lock:
                 current = self.session()
@@ -351,7 +351,12 @@ class RecoveryService:
             if not session or not self.manager.connected or self.manager.state.gcode_state != "PAUSE":
                 raise Refused("There is no paused print to resume")
             if not confirm:
+                stage = self.manager.state.raw.get("stg_cur")
+                verdict, why = classify_pause(
+                    int(stage) if stage is not None else None,
+                    [e["code"] for e in self.manager.state.errors()], [])
                 raise NeedsConfirmation(
+                    (f"{why}. Fix that at the printer first. " if verdict == "never" else "") +
                     "Is the part still firmly attached, the plate clear of debris and the printer free "
                     "of faults? Resume only after looking at it."
                 )

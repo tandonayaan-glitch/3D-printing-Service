@@ -219,11 +219,11 @@ def test_resume_waits_without_holding_the_lock(services, sim, printing):
         if got:
             services.monitor._lock.release()
 
-    def check():
+    def check(**kwargs):
         thread = threading.Thread(target=probe)
         thread.start()
         thread.join()
-        return real()
+        return real(**kwargs)
 
     services.control.resume = check
     printing.resume(True)

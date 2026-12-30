@@ -9,7 +9,7 @@ import random
 import threading
 import time
 from dataclasses import asdict, dataclass
-from typing import Callable
+from typing import Any, Callable
 
 from . import commands, protocol
 from .state import PrinterState
@@ -35,9 +35,9 @@ class CommandResult:
 class PrinterManager:
     def __init__(self) -> None:
         self.state = PrinterState()
-        self.link = None
-        self.storage = None
-        self.camera = None
+        self.link: Any = None
+        self.storage: Any = None
+        self.camera: Any = None
         self.simulated = False
         self.configured = False
         self.connected = False
@@ -169,7 +169,7 @@ class PrinterManager:
             return CommandResult("not_sent", refused)
         body = next(iter(payload.values()))
         body["sequence_id"] = sequence = str(next(self._sequence))
-        event, response = threading.Event(), {}
+        event, response = threading.Event(), dict[str, Any]()
         self._pending[sequence] = (body["command"], event, response)
         try:
             self.messages.append({"ts": time.time(), "dir": "out", "payload": json.loads(json.dumps(payload))})

@@ -171,7 +171,7 @@ class Agent:
             return "Duplicate command ignored"
         self._seen.append(command_id)
         payload = message.get("payload")
-        refused = protocol.refusal(payload, self.capabilities())
+        refused = protocol.refusal(payload, self.capabilities()) if isinstance(payload, dict) else "Malformed request"
         if refused:
             return refused
         now = time.monotonic()
@@ -236,7 +236,7 @@ class Agent:
     def storage_operation(self, message: dict):
         operation = message.get("op")
         needed = {"upload": "file_upload", "list": "file_storage", "delete": "file_storage",
-                  "download": "file_storage"}.get(operation)
+                  "download": "file_storage"}.get(str(operation))
         if not needed:
             raise ValueError("Unknown storage operation")
         state = self.capabilities()[needed]
@@ -294,13 +294,14 @@ class Agent:
         headers = {"Authorization": f"Bearer {self.settings['token']}"}
         async with connect(url, additional_headers=headers, ssl=self._context,
                            max_size=256 * 1024, open_timeout=15) as socket:
-            self._outbox = asyncio.Queue()  # nothing from before this connection is replayed
+            outbox: asyncio.Queue = asyncio.Queue()  # nothing from before this connection is replayed
+            self._outbox = outbox
             await self._send(socket, self._hello())
             log.info("Connected to A1 Studio")
 
             async def pump() -> None:
                 while True:
-                    await self._send(socket, await self._outbox.get())
+                    await self._send(socket, await outbox.get())
 
             async def beat() -> None:
                 while True:

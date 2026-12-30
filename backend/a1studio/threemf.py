@@ -111,11 +111,11 @@ def _scan_gcode(archive: zipfile.ZipFile, name: str) -> dict:
             elif line.startswith("M1"):
                 match = _TEMP_LINE.match(line)
                 if match:
-                    value = float(match.group(2))
+                    celsius = float(match.group(2))
                     if match.group(1) in ("M104", "M109"):
-                        peak_nozzle = max(peak_nozzle, value)
+                        peak_nozzle = max(peak_nozzle, celsius)
                     else:
-                        peak_bed = max(peak_bed, value)
+                        peak_bed = max(peak_bed, celsius)
     return {"header": header, "peak_nozzle": peak_nozzle, "peak_bed": peak_bed,
             "md5": digest.hexdigest()}
 
@@ -132,7 +132,7 @@ def _slice_info(archive: zipfile.ZipFile) -> dict[int, dict]:
     for plate in root.iter("plate"):
         meta = {m.get("key"): m.get("value") for m in plate.findall("metadata")}
         try:
-            index = int(meta.get("index"))
+            index = int(str(meta.get("index")))
         except (TypeError, ValueError):
             continue
         plates[index] = {
@@ -191,6 +191,9 @@ def _plate(archive, names: set[str], index: int, info: dict | None) -> dict:
     if expected and expected.decode("ascii", "replace").strip().lower() != scan["md5"]:
         errors.append("G-code does not match its stored checksum; the file is damaged or was edited")
 
+    declared = (info or {}).get("filaments", [])
+    if len(declared) > 32 or any(str(f.get("id", "")).isdigit() and not 1 <= int(f["id"]) <= 32 for f in declared):
+        raise InvalidArchive("slice_info.config lists implausible filament numbers")
     filaments = [
         {
             "id": int(f["id"]) if str(f.get("id", "")).isdigit() else n + 1,
@@ -199,14 +202,14 @@ def _plate(archive, names: set[str], index: int, info: dict | None) -> dict:
             "used_g": _float(f.get("used_g")),
             "used_m": _float(f.get("used_m")),
         }
-        for n, f in enumerate((info or {}).get("filaments", []))
+        for n, f in enumerate(declared)
     ]
     if not filaments:
         colors = _split(header.get("filament_colour"))
         filaments = [
             {"id": n + 1, "material": m, "color": colors[n] if n < len(colors) else None,
              "used_g": None, "used_m": None}
-            for n, m in enumerate(_split(header.get("filament_type"))) if m
+            for n, m in enumerate(_split(header.get("filament_type"))[:32]) if m
         ]
 
     nozzles = _split(meta.get("nozzle_diameters") or header.get("nozzle_diameter"))
@@ -234,7 +237,7 @@ def _plate(archive, names: set[str], index: int, info: dict | None) -> dict:
         seconds = parse_duration(header.get("total estimated time", ""))
     weight = _float(meta.get("weight"))
     if not weight:
-        used = [f["used_g"] for f in filaments if f["used_g"] is not None]
+        used = [float(f["used_g"]) for f in filaments if isinstance(f["used_g"], float)]
         weight = round(sum(used), 2) if used else None
 
     thumbnail = f"Metadata/plate_{index}.png"

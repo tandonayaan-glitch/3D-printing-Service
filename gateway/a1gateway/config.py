@@ -33,7 +33,7 @@ def save(config: dict) -> None:
 
 def is_local_address(host: str) -> bool:
     try:
-        addresses = {info[4][0].split("%")[0] for info in socket.getaddrinfo(host, None)}
+        addresses = {str(info[4][0]).split("%")[0] for info in socket.getaddrinfo(host, None)}
     except OSError:
         return False
     return all((a := ipaddress.ip_address(text)).is_private or a.is_link_local for text in addresses)

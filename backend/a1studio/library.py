@@ -82,11 +82,11 @@ class Library:
 
     def _decorate(self, row: dict) -> dict:
         row["meta"] = json.loads(row["meta"])
-        stats = self.db.one(
+        stats = self.db.row(
             "SELECT COUNT(*) AS total, SUM(state='success') AS ok, SUM(state='failed') AS bad, "
             "MAX(started_at) AS last FROM prints WHERE file_id=? AND simulated=0", (row["id"],),
         )
-        sim = self.db.one(
+        sim = self.db.row(
             "SELECT SUM(state='success') AS ok, SUM(state='failed') AS bad FROM prints "
             "WHERE file_id=? AND simulated=1", (row["id"],),
         )

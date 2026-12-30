@@ -66,7 +66,7 @@ def test(settings: dict) -> bool:
     from .agent import build_drivers
 
     link, storage, camera, _ = build_drivers(settings)
-    done, outcome = threading.Event(), {}
+    done, outcome = threading.Event(), dict[str, object]()
 
     def status(connected, error):
         outcome.update(ok=connected, detail=error or "Connected")
@@ -85,7 +85,7 @@ def test(settings: dict) -> bool:
     camera.close()
     for name, (ok, detail) in results.items():
         print(f"  {'OK  ' if ok else 'FAIL'} {name}: {detail}")
-    return results["MQTT"][0]
+    return bool(results["MQTT"][0])
 
 
 def main() -> None:

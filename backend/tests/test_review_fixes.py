@@ -22,7 +22,7 @@ def start_without_reply(services, sim, file_id, monkeypatch):
 
 def test_console_refuses_mode_changes_during_a_print(services, sim):
     report(sim, gcode_state="RUNNING")
-    for line in ("G91", "M83", "G92 X0", "M106 S0"):
+    for line in ("G91", "M83", "G92 E0", "M106 S0"):
         with pytest.raises(Refused, match="only accepts M400"):
             services.control.console_gcode(line, confirm=True)
     services.control.console_gcode("M400")

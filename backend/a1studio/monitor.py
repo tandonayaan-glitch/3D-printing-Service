@@ -1,7 +1,6 @@
 """Turns telemetry into history, temperature samples, usage counters and notifications."""
 from __future__ import annotations
 
-import json
 import threading
 import time
 from typing import Callable
@@ -199,7 +198,7 @@ class Monitor:
 
     # -- maintenance ---------------------------------------------------------
     def print_hours(self) -> float:
-        row = self.db.one(
+        row = self.db.row(
             "SELECT COALESCE(SUM(duration_s),0) AS s FROM prints WHERE simulated=0 AND ended_at IS NOT NULL"
         )
         return row["s"] / 3600

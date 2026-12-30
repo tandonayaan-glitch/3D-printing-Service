@@ -34,7 +34,7 @@ def require_lan_host(host: str) -> str:
     if not re.fullmatch(r"[A-Za-z0-9_.:\-]{1,253}", host):
         raise ValueError("Enter the printer's IP address or local hostname")
     try:
-        addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
+        addresses = {str(info[4][0]) for info in socket.getaddrinfo(host, None)}
     except OSError as exc:
         raise ValueError(f"Cannot resolve {host}: {exc}") from exc
     for text in addresses:
@@ -195,8 +195,8 @@ class Services:
         self.control.set_plate_clear(False)
         if config.get("simulator"):
             storage = SimulatedStorage(self.settings.data_dir / "simulated_sd")
-            link = SimulatedPrinter(storage, auto=self.sim_auto, speed=self.sim_speed)
-            self.manager.attach(link, storage, SimulatedCamera(), simulated=True)
+            simulator = SimulatedPrinter(storage, auto=self.sim_auto, speed=self.sim_speed)
+            self.manager.attach(simulator, storage, SimulatedCamera(), simulated=True)
             return
         code = self.secrets.decrypt(config["access_code"])
         if code is None:

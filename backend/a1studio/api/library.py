@@ -287,7 +287,7 @@ def temperatures(request: Request, minutes: int = 30):
 def analytics(request: Request, simulated: bool = False):
     s = services(request)
     flag = (int(simulated),)
-    totals = s.db.one(
+    totals = s.db.row(
         "SELECT COUNT(*) AS total, COALESCE(SUM(state='success'),0) AS success, "
         "COALESCE(SUM(state='failed'),0) AS failed, COALESCE(SUM(state='cancelled'),0) AS cancelled, "
         "COALESCE(SUM(state='unknown'),0) AS unknown, COALESCE(SUM(duration_s),0)/3600.0 AS hours, "

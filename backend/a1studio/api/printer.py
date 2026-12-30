@@ -14,6 +14,7 @@ from starlette.background import BackgroundTask
 
 from .. import gcode_safety
 from ..errors import Refused
+from ..printer.camera import FrameSource
 from ..printer.filaments import MATERIALS
 from .deps import COOKIE, Body, require_auth, services
 
@@ -216,7 +217,7 @@ def pause(body: Confirmable, request: Request):
 
 @router.post("/control/resume")
 def resume(body: Confirmable, request: Request):
-    return _run(request, body, lambda c: c.resume())
+    return _run(request, body, lambda c: c.resume(body.confirm))
 
 
 @router.post("/control/stop")
@@ -339,7 +340,7 @@ def storage_download(request: Request, path: str):
 
 
 # -- camera --------------------------------------------------------------------
-def _camera(request: Request):
+def _camera(request: Request) -> FrameSource:
     camera = services(request).manager.camera
     if camera is None:
         raise Refused("No printer is configured")
@@ -393,9 +394,14 @@ def console_state(request: Request):
 def console_enable(body: Advanced, request: Request):
     s = services(request)
     if body.enabled:
-        user = s.db.one("SELECT username FROM users")
+        user = s.db.row("SELECT username FROM users")
+        key = f"console:{request.client.host if request.client else 'unknown'}"
+        if s.auth.limiter.retry_after(key) > 0:
+            raise HTTPException(429, "Too many attempts; try again later")
         if not body.password or not s.auth.verify(user["username"], body.password):
+            s.auth.limiter.fail(key)
             raise HTTPException(403, "Enter your password to enable the advanced console")
+        s.auth.limiter.reset(key)
     s.db.set_setting("advanced_console", body.enabled)
     s.db.event("console", "warning", f"Advanced console {'enabled' if body.enabled else 'disabled'}")
     return {"enabled": body.enabled}

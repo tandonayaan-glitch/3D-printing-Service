@@ -54,7 +54,7 @@ class GatewaySession:
     def request(self, message: dict, timeout: float) -> dict:
         """Send and block for the matching result. Never call from the event loop."""
         request_id = secrets.token_hex(8)
-        event, result = threading.Event(), {}
+        event, result = threading.Event(), dict[str, object]()
         self._pending[request_id] = (event, result)
         try:
             if not self.send({**message, "id": request_id}):
@@ -216,9 +216,10 @@ class GatewayStorage:
 
     def _session(self, capability: str) -> GatewaySession:
         state = self.link.capabilities()[capability]
-        if not state["available"]:
-            raise StorageError(state["reason"])
-        return self.link.session
+        session = self.link.session
+        if not state["available"] or session is None:
+            raise StorageError(state["reason"] or "The gateway disconnected")
+        return session
 
     def upload(self, local: Path, name: str, progress=None) -> None:
         session = self._session("file_upload")

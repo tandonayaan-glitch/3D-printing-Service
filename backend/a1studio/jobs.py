@@ -63,7 +63,7 @@ class JobService:
             raise Refused("; ".join(meta["errors"]))
         if copies is not None and not 1 <= copies <= 10000:
             raise Refused("Copies must be 1-10000, or unlimited")
-        position = self.db.one("SELECT COALESCE(MAX(position),0)+1 AS p FROM queue")["p"]
+        position = self.db.row("SELECT COALESCE(MAX(position),0)+1 AS p FROM queue")["p"]
         return self.db.insert(
             "queue", file_id=file_id, plate=plate, position=position, priority=priority,
             copies=copies, options=json.dumps({**DEFAULT_OPTIONS, **(options or {})}),
@@ -313,7 +313,10 @@ class JobService:
 
     def confirm_plate_clear(self) -> None:
         status = self.manager.status()
-        if status["connected"] and status["telemetry"]["busy"]:
+        if not status["connected"]:
+            # It would stay true over anything printed while the printer was out of sight.
+            raise Refused("Connect to the printer before confirming the plate")
+        if status["telemetry"]["busy"]:
             raise Refused("The printer is still busy")
         if self.monitor.open_print():
             raise Refused("A print is still being tracked")

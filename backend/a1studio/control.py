@@ -9,6 +9,7 @@ import json
 import threading
 import time
 from collections import OrderedDict
+from typing import Callable
 
 from . import gcode_safety
 from .db import Database
@@ -36,10 +37,10 @@ class ControlService:
         self.manager, self.db = manager, db
         self._motion_lock = threading.Lock()
         self._busy_until = 0.0
-        self._requests: OrderedDict[str, dict] = OrderedDict()
+        self._requests: OrderedDict[str, dict | None] = OrderedDict()
         self._requests_lock = threading.Lock()
         # Returns why manual actions must wait (a print being started or recovered).
-        self.pending_reason = lambda: None
+        self.pending_reason: Callable[[], str | None] = lambda: None
 
     # -- plate ---------------------------------------------------------------
     @property
@@ -201,9 +202,14 @@ class ControlService:
             raise Refused("No running print to pause")
         return self._send("Pause", commands.pause())
 
-    def resume(self) -> dict:
-        if self._telemetry()["gcode_state"] != "PAUSE":
+    def resume(self, confirm: bool = False) -> dict:
+        telemetry = self._telemetry()
+        if telemetry["gcode_state"] != "PAUSE":
             raise Refused("The print is not paused")
+        faults = [e["code"] for e in telemetry["errors"]]
+        if faults and not confirm:
+            raise NeedsConfirmation(
+                f"The printer is reporting {', '.join(faults)}. Fix the cause at the printer before resuming.")
         return self._send("Resume", commands.resume())
 
     def stop(self, confirm: bool = False) -> dict:
@@ -413,20 +419,26 @@ class ControlService:
             # Even mode changes (G91, G92, M83) would corrupt the running job.
             raise Refused("The console only accepts M400 while the printer is busy")
         warnings = []
-        if verdict["risk"] == "motion":
+        # A block can both move and extrude: every kind of line brings its own interlocks.
+        risks = {line["risk"] for line in verdict["lines"]}
+        codes = [line.split()[0] for line in lines]
+        moving = "motion" in risks or any(
+            line.split()[0] in ("G0", "G1") and any(w[0] in "XYZ" for w in line.split()[1:]) for line in lines)
+        if moving or "G28" in codes:
             self._require_idle(telemetry, "Motion G-code")
-            moves = [line for line in lines if line.split()[0] in ("G0", "G1")]
+            moves = [line for line in lines
+                     if line.split()[0] in ("G0", "G1") and any(w[0] in "XYZ" for w in line.split()[1:])]
             if moves and not all((telemetry["homed"] or {}).get(a) for a in "xyz"):
                 raise Refused("Home all axes before sending movement G-code")
             if not self.plate_clear:
                 warnings.append("The build plate has not been confirmed clear.")
-        if verdict["risk"] == "extrude":
+        if "extrude" in risks:
             self._require_hot(telemetry)
         if verdict["risk"] != "safe":
             warnings.insert(0, f"Send this G-code? Risk: {verdict['risk']} ({verdict['reason']}).")
         if warnings and not confirm:
             raise NeedsConfirmation(" ".join(warnings))
         clean = "\n".join(lines)
-        if verdict["risk"] == "motion":
+        if moving:
             clean = f"M211 S\nM211 X1 Y1 Z1\n{clean}\nM211 R"
         return self._send("Console G-code", commands.gcode(clean))

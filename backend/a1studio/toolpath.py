@@ -50,7 +50,8 @@ def _moves(lines):
             continue
         if head not in ("G0", "G1", "G2", "G3", "G92"):
             continue
-        words = {k: float(v) for k, v in _WORD.findall(code[len(head):])}
+        # Nothing on a 256 mm printer needs larger numbers; absurd ones are ignored.
+        words = {k: float(v) for k, v in _WORD.findall(code[len(head):]) if abs(float(v)) <= 100_000}
         if head == "G92":
             e = words.get("E", e)
             continue

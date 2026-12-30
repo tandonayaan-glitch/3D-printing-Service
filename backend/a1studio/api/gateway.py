@@ -93,7 +93,8 @@ def _handle(s, session: GatewaySession, message: dict, sent: dict) -> None:
                 if k in protocol.CAPABILITIES and isinstance(v, dict)
             }
         if kind == "hello":
-            session.info = message.get("info") if isinstance(message.get("info"), dict) else {}
+            info = message.get("info")
+            session.info = info if isinstance(info, dict) else {}
             session.simulated = bool(message.get("simulated"))
             s.gateways.seen(session.gateway_id, session.info, session.address)
             s.db.event("gateway", "info", f"Gateway {s.gateways.get(session.gateway_id)['name']} connected")
@@ -142,7 +143,7 @@ async def connect(socket: WebSocket):
                 sent.pop(next(iter(sent)))
         await original_send(message)
 
-    session._send = remember
+    session._send = remember  # type: ignore[method-assign]
     try:
         while not session.closed:
             data = await asyncio.wait_for(socket.receive(), timeout=60)

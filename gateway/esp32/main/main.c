@@ -80,9 +80,12 @@ static esp_err_t store(const char *key, const char *value)
 /* https anywhere; plain http only to a private IPv4 address. */
 static bool server_url_ok(const char *url)
 {
-    int a, b, c, d;
+    int a, b, c, d, used = 0;
     if (!strncmp(url, "https://", 8)) return true;
-    if (sscanf(url, "http://%d.%d.%d.%d", &a, &b, &c, &d) != 4) return false;
+    if (sscanf(url, "http://%d.%d.%d.%d%n", &a, &b, &c, &d, &used) != 4) return false;
+    /* "http://10.0.0.1.example.com" is not a private address. */
+    if (url[used] != '\0' && url[used] != ':' && url[used] != '/') return false;
+    if (a < 0 || b < 0 || c < 0 || d < 0 || b > 255 || c > 255 || d > 255) return false;
     return a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
 }
 

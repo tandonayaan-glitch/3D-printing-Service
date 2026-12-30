@@ -162,12 +162,21 @@ class Database:
             row = self._conn.execute(sql, params).fetchone()
             return dict(row) if row else None
 
+    def row(self, sql: str, params: tuple | dict = ()) -> dict:
+        """For queries that must return a row (aggregates, or a row just written)."""
+        found = self.one(sql, params)
+        if found is None:
+            raise KeyError("Record not found")
+        return found
+
     def insert(self, table: str, **values: Any) -> int:
         cols = ",".join(values)
         marks = ",".join("?" for _ in values)
-        return self.execute(
+        row_id = self.execute(
             f"INSERT INTO {table}({cols}) VALUES({marks})", tuple(values.values())
         ).lastrowid
+        assert row_id is not None  # an INSERT always has one
+        return row_id
 
     def update(self, table: str, row_id: int, **values: Any) -> None:
         sets = ",".join(f"{k}=?" for k in values)

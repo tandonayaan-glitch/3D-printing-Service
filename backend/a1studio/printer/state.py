@@ -51,7 +51,7 @@ def format_hms(attr: int, code: int) -> str:
     return "-".join(f"{part:04X}" for part in (attr >> 16, attr & 0xFFFF, code >> 16, code & 0xFFFF))
 
 
-def _tray(raw: dict, tray_id: int, label: str) -> dict:
+def _tray(raw: dict, tray_id: int, label: str) -> dict[str, Any]:
     color = str(raw.get("tray_color") or "")
     return {
         "id": tray_id,
@@ -140,7 +140,7 @@ class PrinterState:
         return _int((self.raw.get("ams") or {}).get("tray_now"))
 
     def errors(self) -> list[dict]:
-        errors = []
+        errors: list[dict[str, Any]] = []
         for item in self.raw.get("hms") or []:
             attr, code = _int(item.get("attr")), _int(item.get("code"))
             if attr is None or code is None:
