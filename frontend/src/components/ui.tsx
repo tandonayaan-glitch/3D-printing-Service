@@ -14,7 +14,7 @@ export function Page({ title, description, actions, children, className = '' }: 
           <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em]">{title}</h1>
           {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </header>
       {children}
     </div>
@@ -68,7 +68,7 @@ export function Callout({ tone = 'accent', title, children, actions }: { tone?: 
   return (
     <div className="card flex flex-wrap items-start gap-3 !py-3" role={tone === 'critical' ? 'alert' : undefined}>
       <Icon size={18} className={`mt-0.5 shrink-0 ${color}`} aria-hidden />
-      <div className="min-w-0 flex-1 text-[13px]">
+      <div className="min-w-[14rem] flex-1 text-[13px]">
         {title && <div className="font-semibold">{title}</div>}
         {children && <div className="text-muted">{children}</div>}
       </div>

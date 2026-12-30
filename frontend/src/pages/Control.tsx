@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { NumberControl } from '../components/NumberControl';
 import { PrinterLayout } from '../components/PrinterSide';
 import { Callout, Card, Disconnected, Page, Segmented, Unavailable, useCan } from '../components/ui';
+import { jobName } from '../lib/format';
 import { useStore } from '../lib/store';
 
 type Section = 'temperature' | 'cooling' | 'speed' | 'job' | 'maintenance';
@@ -90,7 +91,7 @@ export default function Control() {
         )}
         {section === 'job' && (
           <>
-            <Card title="Current job" description={t?.busy ? `${t.job_name ?? 'Unnamed'} · ${t.progress ?? 0}%` : 'Nothing is printing'}>
+            <Card title="Current job" description={t?.busy ? `${jobName(t.job_name)} · ${t.progress ?? 0}%` : 'Nothing is printing'}>
               <div className="flex flex-wrap gap-2">
                 <button className="btn" disabled={!can('print_control') || t?.gcode_state !== 'RUNNING'} onClick={() => send('/control/pause', {})}><CirclePause size={14} aria-hidden />Pause</button>
                 <button className="btn" disabled={!can('print_control') || t?.gcode_state !== 'PAUSE'} onClick={() => send('/control/resume', {})}><CirclePlay size={14} aria-hidden />Resume</button>

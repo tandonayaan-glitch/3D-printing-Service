@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, PauseCircle, Printer, ShieldCheck, ShieldQuestion, Unplug, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, Card, Empty, Page, Skeleton, Stat, Switch, type Tone } from '../components/ui';
-import { value, when } from '../lib/format';
+import { jobName, value, when } from '../lib/format';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 
@@ -95,7 +95,7 @@ export default function Recovery() {
           )}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-4 md:grid-cols-3 xl:grid-cols-6">
-          <Stat label="Print job" value={<span className="block truncate text-sm">{s?.record?.name ?? '—'}</span>} sub={data.active ? 'being tracked' : s?.result ? `ended: ${s.result}` : undefined} />
+          <Stat label="Print job" value={<span className="block truncate text-sm">{s?.record ? jobName(s.record.name) : '—'}</span>} sub={data.active ? 'being tracked' : s?.result ? `ended: ${s.result}` : undefined} />
           <Stat label="Last known progress" value={value(s?.last.progress, '%')} sub={s?.last.layer !== undefined ? `layer ${s.last.layer} of ${s.last.total_layers ?? '—'}` : undefined} />
           <Stat label="Printer now" value={<span className="text-sm">{live.status?.connected ? live.status.telemetry.gcode_state ?? '—' : 'Offline'}</span>} />
           <Stat label="Last interruption" value={<span className="text-sm">{s?.interruption ? KINDS[s.interruption] ?? s.interruption : 'None'}</span>} sub={s?.interrupted_at ? when(s.interrupted_at) : undefined} />

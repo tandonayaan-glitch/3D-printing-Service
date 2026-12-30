@@ -83,3 +83,12 @@ def test_console_password_guessing_is_limited(authed):
 def test_chunked_request_without_length_is_refused(client):
     reply = client.post("/api/auth/login", content=iter([b"{}"]), headers={"Content-Type": "application/json"})
     assert reply.status_code == 411
+
+
+def test_no_heater_alarm_after_an_outage(services, sim):
+    report(sim, nozzle_temper=220, nozzle_target_temper=220)
+    services.manager._on_status(False, "power cut")
+    sim.data.update(nozzle_temper=40)  # it cooled while out of sight
+    services.manager._on_status(True, None)
+    report(sim, nozzle_temper=40, nozzle_target_temper=220)
+    assert not [e for e in services.db.all("SELECT * FROM events") if e["kind"] == "temperature"]

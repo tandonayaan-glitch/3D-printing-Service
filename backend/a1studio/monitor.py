@@ -45,6 +45,9 @@ class Monitor:
                 else:
                     # Anything may happen while we cannot see the printer.
                     self.db.set_setting("plate_clear", False)
+                    # After an outage a cold printer is expected, not a drifting heater.
+                    self._reached.clear()
+                    self._temp_alerted.clear()
                     self.notify("connection", "warning", "Printer disconnected")
             elif kind == "state" and self.manager.connected:
                 telemetry = self.manager.state.snapshot()

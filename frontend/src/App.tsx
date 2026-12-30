@@ -156,12 +156,14 @@ function NotificationList({ close }: { close: () => void }) {
   );
 }
 
+const STATE_DOT: Record<string, string> = { PAUSE: 'bg-warning', FAILED: 'bg-critical' };
+
 function ConnectionStatus() {
   const { live, socketOpen } = useStore();
   const status = live.status;
   const [tone, text] = !socketOpen ? ['bg-critical', 'Server unreachable']
     : !status?.configured ? ['bg-line-strong', 'No printer configured']
-    : status.connected ? ['bg-good', status.telemetry.gcode_state ?? 'Connected']
+    : status.connected ? [STATE_DOT[status.telemetry.gcode_state ?? ''] ?? 'bg-good', status.telemetry.gcode_state ?? 'Connected']
     : ['bg-critical', 'Printer disconnected'];
   const t = status?.telemetry;
   return (

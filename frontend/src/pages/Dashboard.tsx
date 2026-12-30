@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
 import { PrinterArt } from '../components/PrinterArt';
 import { Badge, CameraView, Callout, Card, Empty, Page, PlateBanner, Progress, Skeleton, useCan } from '../components/ui';
-import { duration, value, when } from '../lib/format';
+import { duration, jobName, value, when } from '../lib/format';
 import { SAMPLE, sampleTrend } from '../lib/sample';
 import { useStore } from '../lib/store';
 import type { AppEvent, PrintRecord, Queue, Telemetry } from '../lib/types';
@@ -56,7 +56,7 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
             <div className="min-w-0">
               <Badge tone={tone}><i className="h-1.5 w-1.5 rounded-full bg-current" />{headline}</Badge>
               <h2 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-[-0.025em]">
-                {busy ? t.job_name?.replaceAll('_', ' ') ?? 'Unnamed job' : !online ? 'Printer not connected' : 'Ready for the next print'}
+                {busy ? jobName(t.job_name) : !online ? 'Printer not connected' : 'Ready for the next print'}
               </h2>
               <p className="text-[13px] text-muted">{busy ? t.stage ?? t.gcode_state : !online ? live.status?.error ?? 'Check the connection.' : `Printer reports ${t.gcode_state ?? 'no state'}`}</p>
             </div>
@@ -157,7 +157,7 @@ export default function Dashboard() {
                 <div key={tray.id} className={`min-w-14 flex-1 rounded-lg border p-2 text-center ${t.active_tray === tray.id ? 'border-accent bg-accent/10' : 'border-transparent'}`}>
                   <div className="flex justify-center"><Spool color={tray.color} size={44} /></div>
                   <div className="mt-1 text-xs font-medium">{tray.material ?? 'Empty'}</div>
-                  <div className="text-[10px] text-muted">{tray.id === 254 ? 'External' : `Slot ${(tray.id % 4) + 1}`}{t.active_tray === tray.id && ' · in use'}</div>
+                  <div className="text-[10px] text-muted">{t.active_tray === tray.id ? 'In use' : tray.id === 254 ? 'External' : `Slot ${(tray.id % 4) + 1}`}</div>
                 </div>
               ))}
             </div>
@@ -187,7 +187,7 @@ export default function Dashboard() {
                 return (
                   <li key={r.id} className="flex items-center gap-2.5 py-2 first:pt-0">
                     <Icon size={15} className={`shrink-0 ${color}`} aria-label={r.state} />
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[13px]">{r.name}</span><span className="block text-xs text-muted">{r.state} · {when(r.started_at)}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[13px]">{jobName(r.name)}</span><span className="block text-xs text-muted">{r.state} · {when(r.started_at)}</span></span>
                     {!!r.simulated && <Badge tone="warning">Sim</Badge>}
                   </li>
                 );

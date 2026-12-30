@@ -2,7 +2,7 @@ import { BarChart3, Check, CircleHelp, CircleStop, History as HistoryIcon, Loade
 import { useState } from 'react';
 import { BarChart } from '../components/charts';
 import { Badge, Card, Empty, Page, Segmented, Skeleton, Stat, type Tone } from '../components/ui';
-import { duration, value, when } from '../lib/format';
+import { duration, jobName, value, when } from '../lib/format';
 import { useData } from '../lib/useData';
 import type { PrintRecord } from '../lib/types';
 
@@ -41,7 +41,7 @@ export function History() {
             <tbody className="divide-rows">
               {rows.map((r) => (
                 <tr key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 md:table-row md:p-0">
-                  <td className="w-full md:w-auto md:px-4 md:py-2.5"><span className="font-medium">{r.name}</span>{r.plate ? <span className="text-muted"> · plate {r.plate}</span> : ''}{r.error && <div className="text-xs text-muted">{r.error}</div>}</td>
+                  <td className="w-full md:w-auto md:px-4 md:py-2.5"><span className="font-medium">{jobName(r.name)}</span>{r.plate ? <span className="text-muted"> · plate {r.plate}</span> : ''}{r.error && <div className="text-xs text-muted">{r.error}</div>}</td>
                   <td className="md:px-2"><Result state={r.state} /></td>
                   <td className="text-muted md:px-2">{when(r.started_at)}</td>
                   <td className="tabular-nums md:px-2 md:text-right">{duration(r.duration_s)}</td>

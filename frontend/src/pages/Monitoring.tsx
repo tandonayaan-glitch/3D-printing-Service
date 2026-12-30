@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LineChart } from '../components/charts';
 import { CameraView, Card, Empty, Page, Progress, Segmented, Stat } from '../components/ui';
-import { duration, value, when } from '../lib/format';
+import { duration, jobName, value, when } from '../lib/format';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 import type { AppEvent, LibraryFile } from '../lib/types';
@@ -56,7 +56,7 @@ export default function Monitoring() {
     <Page title="Monitoring" description="Camera, live values and the recent temperature record.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Camera"><CameraView /></Card>
-        <Card title={t?.job_name && t.busy ? t.job_name.replaceAll('_', ' ') : 'Print status'}>
+        <Card title={t?.job_name && t.busy ? jobName(t.job_name) : 'Print status'}>
           <div className="grid grid-cols-3 gap-4">
             <Stat label="State" value={status?.connected ? t?.gcode_state ?? '—' : 'Offline'} sub={t?.stage ?? undefined} />
             <Stat label="Layer" value={value(t?.layer)} sub={`of ${t?.total_layers ?? '—'}`} />
