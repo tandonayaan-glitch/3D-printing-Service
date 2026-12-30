@@ -162,6 +162,8 @@ class JobService:
         status = self.manager.status()
         telemetry = status["telemetry"]
         errors, warnings = check_plate(self.db, plate, telemetry, options)
+        if plate.get("sample") and not self.manager.is_simulated:
+            errors.append("This is the simulator's sample file; it can never be sent to a printer")
         if not status["connected"]:
             errors.append("Printer is not connected")
         else:

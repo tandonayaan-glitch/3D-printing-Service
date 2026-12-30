@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 
-from .api import auth, gateway, inventory, library, printer
+from .api import auth, gateway, inventory, library, printer, simulator
 from .api.deps import COOKIE
 from .errors import NeedsConfirmation, Refused
 from .printer.ftps import StorageError
@@ -167,7 +167,7 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
     async def storage_handler(_request, exc):
         return error(502, "storage", str(exc))
 
-    for module in (auth, printer, library, inventory):
+    for module in (auth, printer, library, inventory, simulator):
         app.include_router(module.router)
     app.include_router(gateway.device)
     app.include_router(gateway.admin)

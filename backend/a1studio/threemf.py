@@ -25,7 +25,7 @@ _PLATE_GCODE = re.compile(r"^Metadata/plate_(\d{1,3})\.gcode$")
 _HEADER_KEYS = {
     "layer_height", "initial_layer_print_height", "nozzle_diameter", "printer_model",
     "filament_type", "filament_colour", "curr_bed_type", "nozzle_temperature",
-    "total layer number", "max_z_height",
+    "total layer number", "max_z_height", "a1studio_sample",
 }
 _TEMP_LINE = re.compile(r"^(M104|M109|M140|M190)\b[^;]*?\bS(\d+(?:\.\d+)?)")
 _DURATION_PART = re.compile(r"(\d+)\s*([dhms])")
@@ -259,6 +259,7 @@ def _plate(archive, names: set[str], index: int, info: dict | None) -> dict:
         "peak_nozzle": scan["peak_nozzle"] or None,
         "peak_bed": scan["peak_bed"] or None,
         "thumbnail": thumbnail if thumbnail in names else None,
+        "sample": header.get("a1studio_sample") == "1",
         "warnings": warnings,
         "errors": errors,
     }

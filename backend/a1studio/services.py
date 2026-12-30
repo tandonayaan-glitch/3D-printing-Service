@@ -195,7 +195,7 @@ class Services:
         self.control.set_plate_clear(False)
         if config.get("simulator"):
             storage = SimulatedStorage(self.settings.data_dir / "simulated_sd")
-            simulator = SimulatedPrinter(storage, auto=self.sim_auto, speed=self.sim_speed)
+            simulator = SimulatedPrinter(storage, auto=self.sim_auto, speed=self.sim_speed, file_times=True)
             self.manager.attach(simulator, storage, SimulatedCamera(), simulated=True)
             return
         code = self.secrets.decrypt(config["access_code"])

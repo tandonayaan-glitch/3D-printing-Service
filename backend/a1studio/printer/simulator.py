@@ -12,6 +12,8 @@ import threading
 from pathlib import Path
 from typing import Any, Callable
 
+from .. import threemf
+from ..errors import Refused
 from .camera import FrameSource
 from .ftps import StorageError
 from .model import SPEED_LEVELS
@@ -70,7 +72,7 @@ class SimulatedCamera(FrameSource):
 
 class SimulatedPrinter:
     def __init__(self, storage: SimulatedStorage, *, speed: float = 60.0, tick: float = 1.0,
-                 auto: bool = True):
+                 auto: bool = True, file_times: bool = False):
         self.storage, self.speed, self.tick_seconds, self.auto = storage, speed, tick, auto
         self.print_seconds = 3600.0
         self.reject_with: str | None = None
@@ -82,6 +84,9 @@ class SimulatedPrinter:
         self._on_message: Callable[[dict], None] = lambda _: None
         self._on_status: Callable[[bool, str | None], None] = lambda *_: None
         self.online = False
+        self.file_times = file_times  # take duration and layer count from the file
+        self.powered, self.gateway_down = True, False
+        self._interrupted_job: dict[str, Any] | None = None
         self._elapsed = 0.0
         self._nozzle, self._bed = AMBIENT, AMBIENT
         self.data: dict[str, Any] = {
@@ -116,6 +121,82 @@ class SimulatedPrinter:
         self.online = False
         self._on_message = lambda _: None
         self._on_status = lambda *_: None
+
+    # -- scenarios ------------------------------------------------------------
+    @property
+    def via(self) -> dict:
+        if self.gateway_down:
+            return {"type": "gateway", "name": "Simulated gateway", "online": False}
+        return {"type": "direct", "name": "Simulator"}
+
+    def scenario_state(self) -> dict:
+        return {"online": self.online, "powered": self.powered, "gateway_down": self.gateway_down,
+                "speed": self.speed, "state": self.data["gcode_state"],
+                "can_resume_on_screen": self.powered and self._interrupted_job is not None}
+
+    def scenario(self, action: str) -> None:
+        """Make something happen, as if at the printer. Raises Refused if it cannot."""
+        data = self.data
+        printing = data["gcode_state"] in ("PREPARE", "RUNNING", "PAUSE")
+
+        def need(condition: bool, why: str) -> None:
+            if not condition:
+                raise Refused(why)
+
+        if action in ("disconnect", "gateway_drop"):
+            need(self.online, "The simulated printer is already unreachable")
+            self.gateway_down = action == "gateway_drop"
+            self.set_online(False)
+        elif action in ("reconnect", "gateway_restore"):
+            need(self.powered, "Restore the power first")
+            need(not self.online, "The simulated printer is already connected")
+            self.gateway_down = False
+            self.set_online(True)
+        elif action == "power_cut":
+            need(self.powered, "The power is already off")
+            self.powered = False
+            self.set_online(False)
+            with self._lock:
+                if printing:
+                    self._interrupted_job = {**copy.deepcopy(data), "elapsed": self._elapsed}
+                self._end("IDLE")
+                data.update(subtask_name="", gcode_file="", mc_percent=0, layer_num=0, total_layer_num=0, home_flag=0)
+                self._nozzle = self._bed = AMBIENT
+                data.update(nozzle_temper=AMBIENT, bed_temper=AMBIENT)
+        elif action == "restore_power":
+            need(not self.powered, "The power is already on")
+            self.powered = True
+            self.gateway_down = False
+            self.set_online(True)
+        elif action == "resume_on_screen":
+            need(self.powered and self._interrupted_job is not None, "There is no interrupted job to resume")
+            assert self._interrupted_job is not None
+            with self._lock:
+                job = dict(self._interrupted_job)
+                self._elapsed = job.pop("elapsed")
+                data.update(job)
+                data.update(gcode_state="PREPARE", stg_cur=2)
+                self._interrupted_job = None
+        elif action in ("filament_runout", "nozzle_clog"):
+            need(data["gcode_state"] == "RUNNING", "Start a print first")
+            stage, code = (6, 0x07008011) if action == "filament_runout" else (35, 0x03008014)
+            with self._lock:
+                data.update(gcode_state="PAUSE", stg_cur=stage, print_error=code)
+        elif action == "fail":
+            need(printing, "Start a print first")
+            self.inject_error()
+        elif action == "finish":
+            need(data["gcode_state"] in ("RUNNING", "PAUSE"), "Start a print first")
+            with self._lock:
+                self._end("FINISH")
+                data.update(mc_percent=100, layer_num=data["total_layer_num"], print_error=0)
+        elif action == "clear_errors":
+            with self._lock:
+                data.update(print_error=0, hms=[])
+        else:
+            raise Refused("Unknown scenario")
+        if self.online:
+            self._push()
 
     def set_online(self, online: bool) -> None:
         self.online = online
@@ -193,12 +274,29 @@ class SimulatedPrinter:
             if not self.storage.has(name):
                 return "file not found"
             self._elapsed = 0.0
+            self._interrupted_job = None
+            layers = 100
+            if self.file_times:
+                layers = self._read_file(name, str(body.get("param", ""))) or layers
+            mapping = [slot for slot in body.get("ams_mapping") or [] if slot >= 0]
+            data["ams"]["tray_now"] = str(mapping[0] if body.get("use_ams") and mapping else 254)
             data.update(
-                gcode_state="PREPARE", stg_cur=2, mc_percent=0, layer_num=0, total_layer_num=100,
+                gcode_state="PREPARE", stg_cur=2, mc_percent=0, layer_num=0, total_layer_num=layers,
                 subtask_name=body.get("subtask_name", name), gcode_file=name, s_obj=[],
                 nozzle_target_temper=220, bed_target_temper=60, print_error=0,
                 mc_remaining_time=int(self.print_seconds / 60),
             )
+        return None
+
+    def _read_file(self, name: str, gcode: str) -> int | None:
+        """Duration and layer count of the plate being "printed"."""
+        try:
+            for plate in threemf.parse(self.storage.root / name)["plates"]:
+                if plate["gcode"] == gcode:
+                    self.print_seconds = float(plate["print_seconds"] or self.print_seconds)
+                    return plate["layers"]
+        except (OSError, ValueError):
+            pass
         return None
 
     def _gcode(self, line: str) -> None:
@@ -246,7 +344,7 @@ class SimulatedPrinter:
                 self._elapsed += seconds * SPEED_LEVELS[data["spd_lvl"]][1] / 100
                 fraction = min(1.0, self._elapsed / self.print_seconds)
                 data.update(
-                    mc_percent=int(fraction * 100), layer_num=max(1, int(fraction * 100)),
+                    mc_percent=int(fraction * 100), layer_num=max(1, int(fraction * data["total_layer_num"])),
                     mc_remaining_time=int((self.print_seconds - self._elapsed) / 60),
                     cooling_fan_speed="15",
                 )
