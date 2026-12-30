@@ -54,7 +54,7 @@ export default function Queue() {
         <Card><Empty icon={ListOrdered} title="The queue is empty" action={<><Link className="btn-primary" to="/library">Open library</Link><Link className="btn" to="/upload">Upload</Link></>}>Add plates to print them one after another.</Empty></Card>
       )}
       {!!data?.items.length && (
-        <Card className="!p-0">
+        <Card className="overflow-hidden !p-0">
           <ol className="divide-rows">
             {data.items.map((item, index) => (
               <li key={item.id} draggable onDragStart={() => setDragged(index)} onDragOver={(e) => e.preventDefault()}

@@ -45,7 +45,7 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
   const tone = !online ? 'neutral' : t.gcode_state === 'PAUSE' ? 'warning' : t.gcode_state === 'FAILED' ? 'critical' : 'good';
   const control = (path: string, body: Record<string, unknown> = {}) => act(path, body, { success: 'Accepted by printer', idempotent: true });
   return (
-    <Card className="!p-0">
+    <Card className="overflow-hidden !p-0">
       <div className="grid gap-x-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
         <div className="relative flex items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
           <PrinterArt t={t} online={online || sample} className="w-full max-w-sm" />

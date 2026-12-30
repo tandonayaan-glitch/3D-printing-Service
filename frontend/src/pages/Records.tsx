@@ -36,7 +36,7 @@ export function History() {
       {!rows ? <Skeleton className="h-64" /> : !rows.length ? (
         <Card><Empty icon={HistoryIcon} title={data!.length ? 'No prints match' : 'No prints recorded yet'}>{data!.length ? 'Try another filter.' : 'Prints appear here once they start.'}</Empty></Card>
       ) : (
-        <Card className="!p-0">
+        <Card className="overflow-hidden !p-0">
           <table className="w-full text-left text-[13px]">
             <thead className="label hidden border-b border-line md:table-header-group"><tr><th className="px-4 py-2 font-medium">Job</th><th className="px-2 font-medium">Result</th><th className="px-2 font-medium">Started</th><th className="px-2 text-right font-medium">Duration</th><th className="px-2 text-right font-medium">Filament</th><th className="px-4 font-medium">Source</th></tr></thead>
             <tbody className="divide-rows">

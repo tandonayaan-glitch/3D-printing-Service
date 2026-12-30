@@ -164,7 +164,7 @@ export default function Library() {
           ))}
         </ul>
       ) : (
-        <Card className="!p-0">
+        <Card className="overflow-hidden !p-0">
           <ul className="divide-rows">
             {files.map((f) => (
               <li key={f.id}>
