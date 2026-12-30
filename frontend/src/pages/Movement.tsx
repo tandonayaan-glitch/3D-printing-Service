@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, Empty, Page, PlateBanner } from '../components/ui';
+import { Card, Empty, Page, PlateBanner, Unavailable, useCan } from '../components/ui';
 import { when } from '../lib/format';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
@@ -16,7 +16,8 @@ export default function Movement() {
   const [relative, setRelative] = useState<Record<Axis, string>>({ x: '', y: '', z: '' });
   const [absolute, setAbsolute] = useState<Record<Axis, string>>({ x: '', y: '', z: '' });
   const busy = live.motion_busy > 0;
-  const blocked = !live.status?.connected || !!t?.busy || busy;
+  const can = useCan();
+  const blocked = !can('xyz_movement') || !!t?.busy || busy;
   const homed = t?.homed;
   const allHomed = !!homed && homed.x && homed.y && homed.z;
 
@@ -41,6 +42,7 @@ export default function Movement() {
   return (
     <Page title="XYZ Movement">
       <PlateBanner />
+      <Unavailable names={['xyz_movement']} />
       {t?.busy && <div className="card !border-amber-500 text-sm">Jogging is disabled during a print.</div>}
       <div className="card flex flex-wrap items-center gap-3 text-sm">
         <span className="label">Homing</span>

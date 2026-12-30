@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { api, setCsrf, setUnauthorizedHandler } from './lib/api';
 import { StoreProvider, useStore } from './lib/store';
 import { Analytics, History } from './pages/Records';
+import Connectivity from './pages/Connectivity';
 import Console from './pages/Console';
 import Control from './pages/Control';
 import Dashboard from './pages/Dashboard';
@@ -19,7 +20,7 @@ const PAGES = [
   ['/upload', 'Prepare / Upload', Upload], ['/queue', 'Print Queue', Queue], ['/library', 'Library', Library],
   ['/nozzles', 'Nozzle Management', Nozzles], ['/filament', 'Extruder & Filament', Filament],
   ['/monitoring', 'Monitoring', Monitoring], ['/history', 'Print History', History],
-  ['/analytics', 'Analytics', Analytics], ['/console', 'Advanced Console', Console], ['/settings', 'Settings', Settings],
+  ['/analytics', 'Analytics', Analytics], ['/console', 'Advanced Console', Console], ['/connectivity', 'Printer Connectivity', Connectivity], ['/settings', 'Settings', Settings],
 ] as const;
 
 interface AuthState {
@@ -116,6 +117,11 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
         <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-panel px-4 py-2 text-sm">
           <button className="btn lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">☰</button>
           <span className="flex items-center gap-2"><i className={`h-2.5 w-2.5 rounded-full ${dot}`} />{text}</span>
+          {status?.configured && (
+            <NavLink to="/connectivity" className="chip hover:border-accent">
+              Via {status.via.name}{status.via.type === 'gateway' && (status.via.online ? '' : ' (offline)')}
+            </NavLink>
+          )}
           {status?.simulated && <span className="chip !border-amber-500 font-semibold text-amber-600 dark:text-amber-400">SIMULATION — no real printer</span>}
           {status?.connected && (
             <span className="tabular-nums text-muted">

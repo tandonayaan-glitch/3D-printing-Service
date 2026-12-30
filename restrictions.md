@@ -1,0 +1,34 @@
+# Restrictions
+
+Things that were asked for but are not possible, not safe, or not verifiable.
+Each was skipped or limited as described; everything else was built.
+
+## Printer / firmware
+
+| Requested | Why not | What exists instead |
+|---|---|---|
+| Show XYZ position | The A1 does not report it | Homed flags only |
+| Continuous (hold-to-move) jog; cancel a move | Sent G-code cannot be cancelled | Bounded single moves |
+| Control hotend fan; aux/chamber fan | Automatic / not fitted | Read-only hotend fan |
+| Verified custom speed % and flow % | `M220`/`M221` unverified, not reported | Marked experimental |
+| Physically remove prints / bed ejection | No hardware; unverified G-code is unsafe | Plate confirmation per copy |
+| Set nozzle size on the printer | A1 does not accept it | Record in app; validate against report |
+| 0.01 mm jog | Not meaningful enough; minimum 0.05 | Two-decimal entry |
+
+## Gateways
+
+| Requested | Why not | What exists instead |
+|---|---|---|
+| ESP32: upload/start prints, storage | Not built: implicit FTPS with TLS session reuse plus large files on a microcontroller is experimental at best | Use Linux/Termux gateway |
+| ESP32: camera relay | Not practical to relay reliably alongside MQTT TLS; not built | Same |
+| Plain ESP32 without PSRAM | Too little RAM for the report buffers and two TLS links | ESP32-S3 with PSRAM |
+| ESP32 credential encryption by default | Needs one-way eFuse burning | Documented opt-in |
+| Test ESP32 / Pi / Android / real A1 | No hardware available | Simulation and compile checks |
+| Keep your current Termux workflow working "as is" or migrate it | It was never shown to this project, so it could not be inspected | Installer uses separate paths |
+| Android background service like systemd | Android may kill apps | Wake lock, restart loop, Termux:Boot |
+| Discover unpaired gateways | Gateways open no ports by design | Pairing code |
+| Change printer credentials on a gateway from the web UI | Would send the access code through the server | `a1gateway printer` |
+| Update gateway software from the web UI | A remote code-install path on a machine controlling hardware | `git pull` + re-run installer |
+| Automatic failover | Could act on a printer unexpectedly | Manual one-click switch |
+| Docker Compose packaging | Not built (not needed for the systemd install) | Install script |
+| Cloud deployment | You asked for no deployment | LAN; HTTPS flags available |

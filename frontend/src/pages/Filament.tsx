@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { NumberControl } from '../components/NumberControl';
-import { Card, Empty, Page, Progress } from '../components/ui';
+import { Card, Empty, Page, Progress, Unavailable, useCan } from '../components/ui';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 
@@ -16,6 +16,7 @@ export default function Filament() {
   const [temperature, setTemperature] = useState('220');
   const [form, setForm] = useState(blank);
   const hot = (t?.nozzle_temp ?? 0) >= 170 && (t?.nozzle_target ?? 0) >= 170;
+  const can = useCan();
   const off = !live.status?.connected || t?.gcode_state === 'RUNNING' || t?.gcode_state === 'PREPARE';
   const move = (distance: number) =>
     act('/filament/extrude', { distance, feed: Number(speed) }, { success: 'Sent', idempotent: true });
@@ -29,10 +30,11 @@ export default function Filament() {
 
   return (
     <Page title="Extruder & Filament">
+      <Unavailable names={['extruder', 'filament_change', 'temperature_control']} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <NumberControl label="Nozzle temperature" unit="°C" min={0} max={300} actual={t?.nozzle_temp} target={t?.nozzle_target}
-            presets={[0, 200, 220, 240, 260]} presetKind="nozzle" disabled={off}
+            presets={[0, 200, 220, 240, 260]} presetKind="nozzle" disabled={off || !can('temperature_control')}
             onApply={(v) => act('/control/nozzle', { value: v }, { success: 'Accepted', idempotent: true })} />
         </Card>
         <Card title="Extrude / retract">
@@ -45,9 +47,9 @@ export default function Filament() {
             {[1, 5, 10, 15.5, 25, 50].map((v) => <button key={v} className="chip" onClick={() => setLength(String(v))}>{v} mm</button>)}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button className="btn-primary" disabled={off || !hot} onClick={() => move(Number(length))}>Extrude</button>
-            <button className="btn" disabled={off || !hot} onClick={() => move(-Number(length))}>Retract</button>
-            <button className="btn" disabled={off || !hot} onClick={() => move(50)}>Purge 50 mm</button>
+            <button className="btn-primary" disabled={off || !hot || !can('extruder')} onClick={() => move(Number(length))}>Extrude</button>
+            <button className="btn" disabled={off || !hot || !can('extruder')} onClick={() => move(-Number(length))}>Retract</button>
+            <button className="btn" disabled={off || !hot || !can('extruder')} onClick={() => move(50)}>Purge 50 mm</button>
           </div>
         </Card>
         <Card title="Load / unload" className="lg:col-span-2">
@@ -58,11 +60,11 @@ export default function Filament() {
                 <i className="h-4 w-4 rounded-full border border-line" style={{ background: tray.color ?? 'transparent' }} />
                 <span className="font-medium">{tray.label}</span>
                 <span className="text-muted">{tray.material ?? 'material not set'}{t.active_tray === tray.id ? ' · loaded' : ''}</span>
-                <button className="btn ml-auto" disabled={off} onClick={() => change(true, tray.id)}>Load</button>
+                <button className="btn ml-auto" disabled={off || !can('filament_change')} onClick={() => change(true, tray.id)}>Load</button>
               </li>
             ))}
           </ul>
-          <button className="btn mt-3" disabled={off} onClick={() => change(false, t?.active_tray ?? 254)}>Unload current filament</button>
+          <button className="btn mt-3" disabled={off || !can('filament_change')} onClick={() => change(false, t?.active_tray ?? 254)}>Unload current filament</button>
           <p className="mt-2 text-xs text-muted">Load and unload use the printer's own routine and are not yet verified on real hardware.</p>
         </Card>
       </div>

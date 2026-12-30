@@ -14,7 +14,10 @@ export interface Telemetry {
   trays: Tray[]; active_tray: number | null; skipped_objects: number[];
   errors: { code: string; kind: string; url: string | null }[];
 }
+export type Capabilities = Record<string, { available: boolean; reason: string | null }>;
 export interface Status {
+  via: { type: 'direct' | 'gateway'; name: string; online?: boolean; hardware?: string | null };
+  capabilities: Capabilities;
   configured: boolean; connected: boolean; simulated: boolean; error: string | null;
   connected_since: number | null; telemetry: Telemetry;
 }

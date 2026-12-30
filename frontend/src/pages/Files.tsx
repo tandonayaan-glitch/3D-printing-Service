@@ -1,5 +1,5 @@
 import { DragEvent, useState } from 'react';
-import { Card, Empty, Page, PlateBanner } from '../components/ui';
+import { Card, Empty, Page, PlateBanner, Unavailable, useCan } from '../components/ui';
 import { api } from '../lib/api';
 import { duration, value, when } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -22,6 +22,7 @@ function PlateCard({ file, plate }: { file: LibraryFile; plate: Plate }) {
     ams_mapping: options.use_ams ? Array.from({ length: highest }, (_, i) => mapping[i + 1] ?? -1) : [],
   });
   const blocked = plate.errors.length > 0;
+  const can = useCan();
 
   return (
     <div className="flex flex-col gap-4 border-t border-line pt-4 sm:flex-row">
@@ -58,7 +59,7 @@ function PlateCard({ file, plate }: { file: LibraryFile; plate: Plate }) {
           </label>
         ))}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button className="btn-primary" disabled={blocked || !live.status?.connected || t?.busy || !!live.transfer}
+          <button className="btn-primary" disabled={blocked || !can('print_start') || !can('file_upload') || t?.busy || !!live.transfer}
             onClick={() => act('/print/start', { file_id: file.id, plate: plate.index, options: payload(), plate_confirmed: false, accept_warnings: false }, { confirmKey: 'print', success: 'Print sent to printer' })}>
             {file.print_count ? 'Print again' : 'Print now'}
           </button>
@@ -94,6 +95,7 @@ export function Upload() {
   return (
     <Page title="Prepare / Upload">
       <PlateBanner />
+      <Unavailable names={['file_upload', 'print_start']} />
       <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
         className={`card block cursor-pointer !border-2 !border-dashed py-10 text-center ${over ? '!border-accent' : ''}`}>
         <div className="font-semibold">{busy ? 'Reading file…' : 'Drop sliced .gcode.3mf files here, or click to choose'}</div>

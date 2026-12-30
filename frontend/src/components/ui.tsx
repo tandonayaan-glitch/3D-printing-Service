@@ -38,6 +38,27 @@ export const Empty = ({ children }: { children: ReactNode }) => (
   <p className="py-6 text-center text-sm text-muted">{children}</p>
 );
 
+/** Whether the current connection method supports a feature. */
+export function useCan() {
+  const { live } = useStore();
+  return (name: string) => !!live.status?.connected && live.status.capabilities[name]?.available !== false;
+}
+
+/** Says why features are missing on this connection; renders nothing otherwise. */
+export function Unavailable({ names }: { names: string[] }) {
+  const { live } = useStore();
+  const status = live.status;
+  if (!status?.connected) return null;
+  const reasons = [...new Set(names.map((n) => status.capabilities[n]).filter((c) => c && !c.available).map((c) => c.reason))];
+  if (!reasons.length) return null;
+  return (
+    <div className="card !border-amber-500 text-sm">
+      <b>Not available through {status.via.name}:</b>
+      <ul className="list-disc pl-5">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+    </div>
+  );
+}
+
 export function PlateBanner() {
   const { live, act } = useStore();
   const status = live.status;
@@ -71,6 +92,8 @@ export function CameraView() {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   if (!live.status?.configured) return <Empty>No printer configured.</Empty>;
+  const capability = live.status.capabilities.camera;
+  if (live.status.connected && capability && !capability.available) return <Empty>{capability.reason}</Empty>;
   return (
     <div>
       <div className="relative grid aspect-video place-items-center overflow-hidden rounded-lg bg-black">
