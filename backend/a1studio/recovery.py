@@ -30,6 +30,20 @@ CRITICAL_STAGES = {17: "toolhead cover fell", 20: "nozzle temperature fault", 21
                    23: "skipped step", 27: "hotend fan too slow", 28: "chamber temperature fault",
                    32: "nozzle covered in filament", 33: "cutter error", 34: "first layer problem",
                    35: "nozzle clog"}
+# What a person can do about each, shown with the pause.
+FIXES = {
+    6: "Load a spool of the same type and colour, then resume. Two matching spools avoid this next time.",
+    26: "Reseat the AMS cable at both ends, then resume.",
+    17: "Clip the toolhead front cover back on firmly, then resume.",
+    20: "Let it cool, then check the hotend is seated and its cable is not damaged.",
+    21: "Check the heatbed cable for damage. Do not keep printing if it is worn.",
+    23: "Check nothing blocks the bed or toolhead and the belts are tight. The part may be shifted.",
+    27: "Check the hotend fan spins freely and clear any stray filament before printing again.",
+    32: "Let it cool to a safe temperature, then clear the filament off the nozzle.",
+    33: "Check the filament cutter lever moves freely and no offcut is stuck.",
+    34: "Remove the part, wash the plate with dish soap, then print again.",
+    35: "Unload the filament and clear the nozzle with a cold pull; dry the spool if it keeps clogging.",
+}
 RESUME_FAILED_CODE = "0300-400D"           # Bambu: "Resume failed after power loss."
 POWER_PROTECTION_PREFIX = "0300-4100-0001"  # Bambu: power failure protection triggered
 DEFAULTS = {"auto_reconnect": True, "auto_resume": False, "approved_codes": [], "max_attempts": 2,
@@ -250,7 +264,8 @@ class RecoveryService:
         verdict, why = classify_pause(stage, codes, settings["approved_codes"])
         if verdict == "never":
             self._resume_after = None
-            self._move(session, "HARDWARE_ERROR", f"{why}. It will not be resumed automatically.", level="error")
+            self._move(session, "HARDWARE_ERROR",
+                       f"{why}. It will not be resumed automatically. {FIXES.get(stage or 0, '')}".strip(), level="error")
             return
         if verdict == "auto" and settings["auto_resume"]:
             if session["attempts"] >= settings["max_attempts"]:
@@ -266,7 +281,7 @@ class RecoveryService:
         if session["state"] not in ("WAITING_FOR_CONFIRMATION", "HARDWARE_ERROR"):
             self._move(session, "PAUSED", f"Paused. {why}.")
             self._move(session, "WAITING_FOR_CONFIRMATION",
-                       f"{why}. Check the printer, then resume.", level="warning")
+                       f"{why}. Check the printer, then resume. {FIXES.get(stage or 0, '')}".strip(), level="warning")
 
     def _snapshot(self, session: dict, telemetry: dict) -> None:
         if telemetry["gcode_state"] not in ("RUNNING", "PAUSE", "PREPARE"):

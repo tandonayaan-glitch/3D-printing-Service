@@ -43,7 +43,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 198 passed, 2 ESP32 skipped |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 201 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -168,6 +168,10 @@ gateways use `/api/gateway/v1/*` with tokens.
 12. AMS prints started by A1 Studio switch the printer's auto refill on first
     (setting `auto_refill`, follows the Filament page switch). Unverified on a
     real A1. Owner: never pause on runout unless continuing risks damage.
+
+13. Failed uploads are retried (3 tries; nothing is started by an upload).
+    Pauses and faults now show fix-it steps (`recovery.FIXES`, general advice,
+    not checked on a real A1). Print commands are still never resent.
 
 ## Owner preferences and decisions
 

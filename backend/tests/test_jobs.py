@@ -212,3 +212,39 @@ def test_auto_refill_respects_being_switched_off(services, sim, add_file):
 def test_external_spool_prints_leave_auto_refill_alone(services, sim, add_file):
     services.jobs.start(add_file()["id"], 1, {}, plate_confirmed=True)
     assert not sent_options(sim)
+
+
+def flaky_upload(services, monkeypatch, failures):
+    import a1studio.jobs
+    from a1studio.printer.ftps import StorageError
+
+    monkeypatch.setattr(a1studio.jobs, "UPLOAD_WAIT_S", 0)
+    real, calls = services.manager.storage.upload, []
+
+    def upload(*args):
+        calls.append(1)
+        if len(calls) <= failures:
+            raise StorageError("Upload failed: connection reset")
+        return real(*args)
+
+    monkeypatch.setattr(services.manager.storage, "upload", upload)
+    return calls
+
+
+def test_a_dropped_upload_is_tried_again(services, sim, add_file, monkeypatch):
+    calls = flaky_upload(services, monkeypatch, failures=2)
+    services.jobs.start(add_file()["id"], 1, {}, plate_confirmed=True)
+    assert len(calls) == 3 and len(projects(sim)) == 1
+
+
+def test_upload_gives_up_without_starting_anything(services, sim, add_file, monkeypatch):
+    calls = flaky_upload(services, monkeypatch, failures=9)
+    with pytest.raises(Refused, match="tried 3 times"):
+        services.jobs.start(add_file()["id"], 1, {}, plate_confirmed=True)
+    assert len(calls) == 3 and not projects(sim)
+
+
+def test_every_pause_stage_with_advice_is_a_known_one():
+    from a1studio.recovery import ATTENTION_STAGES, CRITICAL_STAGES, FIXES
+
+    assert set(FIXES) <= set(ATTENTION_STAGES) | set(CRITICAL_STAGES)

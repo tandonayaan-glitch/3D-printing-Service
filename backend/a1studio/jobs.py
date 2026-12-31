@@ -23,6 +23,10 @@ from .printer import commands
 from .printer.ftps import StorageError
 from .printer.manager import PrinterManager
 
+# A file transfer starts nothing, so a failed one is safe to repeat.
+UPLOAD_TRIES = 3
+UPLOAD_WAIT_S = 5.0
+
 DEFAULT_OPTIONS = {
     "bed_levelling": True, "flow_cali": False, "vibration_cali": False,
     "timelapse": False, "use_ams": False, "ams_mapping": [],
@@ -225,10 +229,15 @@ class JobService:
         def progress(sent: int, total: int) -> None:
             self.transfer = {"name": row["name"], "sent": sent, "total": total}
 
-        try:
-            storage.upload(self.library.path_of(row), remote, progress)
-        except StorageError as exc:
-            raise Refused(str(exc)) from exc
+        for attempt in range(1, UPLOAD_TRIES + 1):
+            try:
+                storage.upload(self.library.path_of(row), remote, progress)
+                break
+            except StorageError as exc:
+                if attempt == UPLOAD_TRIES or not self.manager.connected:
+                    raise Refused(f"{exc} (tried {attempt} times)") from exc
+                self.monitor.notify("print", "warning", f"Upload failed, trying again: {exc}")
+                time.sleep(UPLOAD_WAIT_S * attempt)
 
         # The upload can take minutes: look at the printer again before committing.
         telemetry = self.manager.status()["telemetry"]
@@ -326,7 +335,8 @@ class JobService:
                            state="done" if done else "pending")
         if outcome != "success":
             if not self.paused:
-                self.set_paused(True, f"Last print {outcome}; check the printer, then resume")
+                self.set_paused(True, f"Last print {outcome}. Take everything off the plate, check the "
+                                      "nozzle is clean, then confirm the plate and resume")
         if not self.paused and self.next_item():
             self.monitor.notify("queue", "warning", "Queue is waiting: clear the build plate and confirm")
 
