@@ -95,3 +95,7 @@ body { color: var(--text); background: var(--bg); font-size: 14px; line-height: 
 .slider:disabled { cursor: not-allowed; opacity: 0.4; }
 input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width: 0.95rem; height: 0.95rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* Visually hidden inputs are absolutely positioned: keep them inside their label,
+   or one inside a scrolling panel stretches the whole page. */
+label:has(> .sr-only) { position: relative; }

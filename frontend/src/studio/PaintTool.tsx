@@ -348,7 +348,7 @@ export default function PaintTool() {
         </div>
       </div>
 
-      <div className="space-y-3 lg:max-h-[calc(100dvh-12.5rem)] lg:overflow-y-auto">
+      <div className="relative space-y-3 lg:max-h-[calc(100dvh-12.5rem)] lg:overflow-y-auto">
         <Card title={`Filament ${active + 1} · ${colourName(palette[active] ?? palette[0])}`}>
           <Swatches value={palette[active] ?? palette[0]} onChange={(hex) => setPalette(palette.map((c, i) => (i === active ? hex : c)))} />
           {palette.length > 4 && <p className="mt-2 text-xs text-warning">The A1 with AMS lite prints 4 colours. More than 4 cannot be printed in one go.</p>}
