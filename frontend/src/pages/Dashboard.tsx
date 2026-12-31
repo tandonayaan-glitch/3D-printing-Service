@@ -2,7 +2,7 @@ import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
-import { PrinterArt } from '../components/PrinterArt';
+import { Printer3D } from '../components/Printer3D';
 import { QuickActions } from '../components/QuickActions';
 import { Badge, CameraView, Callout, Card, Empty, Page, PlateBanner, Progress, Skeleton, useCan } from '../components/ui';
 import { duration, jobName, value, when } from '../lib/format';
@@ -49,7 +49,7 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
     <Card className="overflow-hidden !p-0">
       <div className="grid gap-x-6 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
         <div className="relative flex items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
-          <PrinterArt t={t} online={online || sample} className="w-full max-w-sm" />
+          <Printer3D t={t} online={online || sample} className="w-full max-w-md" />
           <span className="absolute left-3 top-3 text-xs font-medium text-muted">Bambu Lab A1</span>
         </div>
         <div className="flex min-w-0 flex-col gap-4 p-4 lg:pl-0 lg:pr-5">

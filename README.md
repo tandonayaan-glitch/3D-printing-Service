@@ -41,7 +41,7 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 
 ## What it does
 
-- **Dashboard:** printer drawing, progress and finish time, temperatures with
+- **Dashboard:** 3D view of the printer and AMS lite (drag to turn), progress and finish time, temperatures with
   history, fans, spools, camera, queue, recent prints, connection. While nothing
   is connected it shows clearly labelled sample data with controls disabled.
 - **Printer:** temperatures, fan, light, speed; jog, home and position;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AmsActions } from '../components/AmsActions';
-import { AmsUnit } from '../components/AmsLite';
+import { Printer3D } from '../components/Printer3D';
 import { Card, Empty, Unavailable, useCan } from '../components/ui';
 import { useStore } from '../lib/store';
 import type { Tray } from '../lib/types';
@@ -34,9 +34,14 @@ export default function AmsPanel() {
       {busy && <p className="tile text-sm text-warning">Slot colours and loading are locked while a print is running.</p>}
       {trays.some((x) => x.id !== 254) && (
         <Card title="AMS lite" description={busy ? 'Locked while printing' : 'Click a spool to set its colour'}>
-          <svg viewBox="-110 -108 220 244" className="mx-auto w-full max-w-sm" role="group" aria-label="AMS lite slots">
-            <AmsUnit x={0} y={0} trays={trays} active={t?.active_tray ?? null} onPick={can('filament_change') && !busy ? edit : undefined} />
-          </svg>
+          <Printer3D view="ams" t={t} online className="mx-auto w-full max-w-sm" onPick={can('filament_change') && !busy ? edit : undefined} />
+          <div className="mt-2 flex justify-center gap-1.5">
+            {trays.filter((x) => x.id !== 254).map((x, i) => (
+              <button key={x.id} className="btn" disabled={!can('filament_change') || busy} onClick={() => edit(x)}>
+                <span className="size-3 rounded-full border border-line" style={{ background: x.color ?? 'transparent' }} />Slot {i + 1}
+              </button>
+            ))}
+          </div>
           <AmsActions />
         </Card>
       )}

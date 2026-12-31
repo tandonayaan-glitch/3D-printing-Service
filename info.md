@@ -13,7 +13,7 @@ fix this file if they disagree.
   FTPS 990, camera 6000 (or a gateway, or the built-in simulator). The browser
   never receives printer credentials. No cloud service is used.
 
-## B. State at 2026-12-30
+## B. State at 2026-12-31
 
 Everything below runs against the simulator and local stand-ins. **Nothing has
 been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
@@ -32,6 +32,8 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 | Paint tool and painted 3MF export | Unit tests; **verified with Bambu Studio 02.09's command-line slicer**; app window not tried |
 | Redesigned UI (17 pages) | Browser walkthrough at 1440, 1024, 390 px, light and dark |
 | Interactive simulator | Automated tests and browser walkthrough |
+| 3D printer and AMS lite models (`printerModel.ts`) | Looked at in headless Chromium (software WebGL), dark, light, phone; not on a real GPU or phone |
+| Messages: one confirmation with ×count; errors and warnings separate | Browser check in the demo |
 | Sync, preheat/cool down, park moves, AMS controls (`sync.py`, `control.py`) | Simulator; commands unverified on hardware |
 | Linux gateway | Installed, paired and driven on x86 with a simulated printer |
 | Termux gateway | Same agent; installer never run on Android |
@@ -74,7 +76,8 @@ gateway/a1gateway/           Linux/Termux agent (reuses backend/a1studio/printer
 gateway/esp32/               ESP-IDF firmware; policy.c is its allowlist
 frontend/src/
   App.tsx shell/             layout, sidebar, top bar, command menu, simulator panel
-  components/ lib/           design system, charts, printer drawing
+  components/ lib/           design system, charts, notices; Printer3D (lazy) with
+                             printerModel.ts (three.js) and SVG fallback (PrinterArt, AmsLite)
   pages/                     one file per page
   studio/                    paint tool, 3MF read/write, preview, AMS panel
 frontend/tests e2e demo      vitest; Playwright walkthrough; single-file demo
@@ -119,6 +122,22 @@ gateways use `/api/gateway/v1/*` with tokens.
 4. Simulator, complete interface redesign, end-to-end walkthrough, independent
    review (simulator queue reaching hardware; offline shown as sample data;
    partial paint surviving a repaint). All fixed with tests.
+5. At the owner's request: rounder interface; `run.py --set-account`; private
+   remote access documented (Tailscale); Sync button, preheat/cool down, park
+   moves and AMS controls; 3D printer and AMS lite modelled after photos the
+   owner sent (own geometry, no logos, photos not in the repository);
+   non-stacking messages.
+
+## Owner preferences and decisions
+
+- Wants a modern, rounded, colourful look and realistic A1 + **AMS lite** drawings.
+- Messages must not pile up over the screen.
+- Asked for a public address with a built-in login. Not done: the app needs a
+  computer on the printer's network, the repository is **public** (no account or
+  password may be committed), and a guessable password on the internet could let
+  a stranger heat the printer. Offered Tailscale and `--set-account` instead.
+- A private demo page (sample data, single HTML file) is kept up to date with
+  `python3 frontend/demo/build.py`; it is private to the owner's Claude account.
 
 ## E. Next steps
 
@@ -159,6 +178,7 @@ ESP32 allowlist test: `CJSON_DIR=$IDF_PATH/components/json/cJSON pytest`.
 
 1. Read this file. 2. Inspect the repository and run the tests. 3. Verify the
 status table. 4. Continue from section E. 5. Do not rebuild working features.
-6. Update this file before ending. 7. Work on the current branch; push only when
-the owner asks (2026-12-30: they asked for no push); never force-push; never
-commit secrets or `data/`.
+6. Update this file before ending. 7. Work on the current branch
+`claude/vibrant-wozniak-ln6gwo`; the owner asked on 2026-12-31 for GitHub to be
+kept updated; no pull request, merge or deploy unless asked; never force-push;
+never commit secrets, passwords or `data/`.
