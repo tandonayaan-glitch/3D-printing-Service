@@ -76,7 +76,7 @@ const PAGES = [['/', 'Dashboard'], ['/live', 'Live view'], ['/ams', 'AMS lite'],
   await page.getByRole('button', { name: /Simulator sample/ }).first().click();
   await page.getByRole('dialog').waitFor(); await page.waitForTimeout(400); await shot('06-library-details');
   await button('Add to queue').click(); await page.getByText('Added to queue').waitFor(); await button('Close details').click(); ok('library grid, list, details and queueing');
-  await go('/queue'); await page.getByText(/1 remaining/).waitFor(); await shot('07-queue'); ok('queue shows the job');
+  await go('/queue'); await page.getByText(/1 left/).waitFor(); await shot('07-queue'); ok('queue shows the job');
 
   await go('/colour');
   await page.getByText(/triangles\./).waitFor();

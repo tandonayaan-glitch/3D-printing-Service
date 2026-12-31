@@ -44,7 +44,7 @@ const item = (id: number, f: (typeof files)[number], copies: number | null, comp
   id, file_id: f.id, plate: 1, file_name: f.name, copies, completed, failed: 0, remaining: copies === null ? null : copies - completed,
   state, priority: 0, print_seconds: f.meta.plates[0].print_seconds, weight_g: f.meta.plates[0].weight_g, has_thumbnail: false,
 });
-const queue = [item(1, files[0], 4, 1, 'active'), item(2, files[1], 10, 0, 'pending'), item(3, files[2], null, 2, 'pending')];
+const queue = [item(1, files[0], 4, 1, 'active'), item(2, files[1], 10, 0, 'pending'), item(3, files[2], null, 2, 'pending')].map((job) => ({ ...job, simulated: 1 }));
 const prints = Array.from({ length: 8 }, (_, i) => ({
   id: 20 - i, name: files[i % 3].name, state: i === 5 ? 'failed' : 'success', source: 'studio', simulated: 0,
   started_at: now() - (i + 1) * 40000, duration_s: files[i % 3].meta.plates[0].print_seconds, filament_g: files[i % 3].meta.plates[0].weight_g, error: null, plate: 1,

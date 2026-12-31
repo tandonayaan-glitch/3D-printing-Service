@@ -1,8 +1,8 @@
-import { ArrowDown, ArrowUp, GripVertical, Infinity as Forever, ListOrdered, Pause, Play, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Box, GripVertical, ListOrdered, Pause, Play, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Card, Empty, Page, PlateBanner, Progress, Skeleton, Stat, type Tone } from '../components/ui';
-import { duration } from '../lib/format';
+import { duration, jobName } from '../lib/format';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 import type { Queue as Data, QueueItem } from '../lib/types';
@@ -59,30 +59,48 @@ export default function Queue() {
             {data.items.map((item, index) => (
               <li key={item.id} draggable onDragStart={() => setDragged(index)} onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { e.preventDefault(); if (dragged !== null) reorder(dragged, index); setDragged(null); }} onDragEnd={() => setDragged(null)}
-                className={`flex flex-wrap items-center gap-3 p-3 text-[13px] ${dragged === index ? 'opacity-40' : ''}`}>
-                <GripVertical size={15} className="hidden cursor-grab text-muted sm:block" aria-hidden />
-                <span className="w-5 text-center text-xs tabular-nums text-muted">{index + 1}</span>
-                <span className="grid h-12 w-12 place-items-center overflow-hidden rounded-lg bg-panel-2">
-                  {item.has_thumbnail && <img src={`/api/files/${item.file_id}/plates/${item.plate}/thumbnail`} alt="" className="h-full w-full object-contain" />}
+                className={`flex flex-wrap items-center gap-3 px-4 py-4 text-[13px] sm:px-5 ${dragged === index ? 'opacity-40' : ''}`}>
+                <GripVertical size={15} className="hidden shrink-0 cursor-grab text-muted sm:block" aria-hidden />
+                <span className="w-4 shrink-0 text-center text-xs tabular-nums text-muted">{index + 1}</span>
+                <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-panel-2">
+                  {item.has_thumbnail
+                    ? <img src={`/api/files/${item.file_id}/plates/${item.plate}/thumbnail`} alt="" className="h-full w-full object-contain" />
+                    : <Box size={22} strokeWidth={1.25} className="text-muted" aria-hidden />}
                 </span>
-                <span className="min-w-40 flex-1">
-                  <span className="flex items-center gap-2"><span className="truncate font-medium">{item.file_name} · plate {item.plate}</span><Badge tone={TONE[item.state]}>{item.state}</Badge>{!!item.simulated !== !!live.status?.simulated && <Badge tone="warning">{item.simulated ? 'Queued in simulator: will not print here' : 'Real job: not run in simulator'}</Badge>}</span>
-                  <span className="flex items-center gap-1 text-xs text-muted">{item.completed} done{item.failed > 0 && `, ${item.failed} failed`} · {item.remaining === null ? <><Forever size={13} aria-hidden />repeats forever</> : `${item.remaining} remaining`} · {duration(item.print_seconds)} each</span>
-                  {item.copies !== null && <span className="mt-1.5 block max-w-xs"><Progress label="Copies done" percent={(100 * item.completed) / item.copies} /></span>}
-                </span>
-                <label className="flex items-center gap-1 text-xs text-muted">Copies <input key={`${item.copies}`} className="field w-14 text-right text-ink" defaultValue={item.copies ?? '∞'}
-                  onBlur={(e) => setCopies(item, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
-                <label className="flex items-center gap-1 text-xs text-muted">Priority <input key={`p${item.priority}`} className="field w-12 text-right text-ink" inputMode="numeric" defaultValue={item.priority}
-                  onBlur={(e) => Number(e.target.value) !== item.priority && run(`/queue/${item.id}`, { priority: Math.trunc(Number(e.target.value)) || 0 }, 'PATCH')}
-                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
-                <span className="ml-auto flex gap-1">
-                  <button className="btn-ghost btn-icon" aria-label="Move up" disabled={index === 0} onClick={() => reorder(index, index - 1)}><ArrowUp size={14} /></button>
-                  <button className="btn-ghost btn-icon" aria-label="Move down" disabled={index === data.items.length - 1} onClick={() => reorder(index, index + 1)}><ArrowDown size={14} /></button>
-                  {(item.state === 'pending' || item.state === 'held') && (
-                    <button className="btn" onClick={() => run(`/queue/${item.id}`, { held: item.state !== 'held' }, 'PATCH')}>{item.state === 'held' ? 'Release' : 'Hold'}</button>
+                <div className="min-w-0 flex-1 basis-48">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium" title={item.file_name}>{jobName(item.file_name)}</span>
+                    {item.plate > 1 && <span className="shrink-0 text-xs text-muted">plate {item.plate}</span>}
+                    <Badge tone={TONE[item.state]}>{item.state}</Badge>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                    <span>{item.completed} done{item.failed > 0 && `, ${item.failed} failed`}</span><span aria-hidden>·</span>
+                    <span>{item.remaining === null ? 'repeats forever' : `${item.remaining} left`}</span><span aria-hidden>·</span>
+                    <span>{duration(item.print_seconds)} each</span>
+                  </div>
+                  {!!item.simulated !== !!live.status?.simulated && (
+                    <div className="mt-0.5 text-xs text-warning">{item.simulated ? 'Queued in the simulator, so it will not print here' : 'Real job, so the simulator skips it'}</div>
                   )}
-                  <button className="btn-ghost btn-icon hover:!text-critical" aria-label="Remove" disabled={item.state === 'active'} onClick={async () => { if (await confirm('Remove this job from the queue?')) void run(`/queue/${item.id}`, {}, 'DELETE'); }}><Trash2 size={14} /></button>
-                </span>
+                  {item.copies !== null && <div className="mt-2 max-w-sm"><Progress label="Copies done" percent={(100 * item.completed) / item.copies} /></div>}
+                </div>
+                {/* Fixed widths keep every row's controls in the same columns. */}
+                <div className="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2 sm:ml-auto sm:w-auto sm:flex-nowrap">
+                  <label className="flex items-center gap-2 text-xs text-muted">Copies <input key={`${item.copies}`} className="field w-16 text-center text-ink" defaultValue={item.copies ?? '∞'}
+                    onBlur={(e) => setCopies(item, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
+                  <label className="flex items-center gap-2 text-xs text-muted">Priority <input key={`p${item.priority}`} className="field w-14 text-center text-ink" inputMode="numeric" defaultValue={item.priority}
+                    onBlur={(e) => Number(e.target.value) !== item.priority && run(`/queue/${item.id}`, { priority: Math.trunc(Number(e.target.value)) || 0 }, 'PATCH')}
+                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
+                  <span className="flex items-center gap-1">
+                    <button className="btn-ghost btn-icon" aria-label="Move up" disabled={index === 0} onClick={() => reorder(index, index - 1)}><ArrowUp size={14} /></button>
+                    <button className="btn-ghost btn-icon" aria-label="Move down" disabled={index === data.items.length - 1} onClick={() => reorder(index, index + 1)}><ArrowDown size={14} /></button>
+                    <span className="flex w-20 justify-center">
+                      {(item.state === 'pending' || item.state === 'held') && (
+                        <button className="btn w-full" onClick={() => run(`/queue/${item.id}`, { held: item.state !== 'held' }, 'PATCH')}>{item.state === 'held' ? 'Release' : 'Hold'}</button>
+                      )}
+                    </span>
+                    <button className="btn-ghost btn-icon hover:!text-critical" aria-label="Remove" disabled={item.state === 'active'} onClick={async () => { if (await confirm('Remove this job from the queue?')) void run(`/queue/${item.id}`, {}, 'DELETE'); }}><Trash2 size={14} /></button>
+                  </span>
+                </div>
               </li>
             ))}
           </ol>
