@@ -19,6 +19,13 @@ def clean_name(name: str) -> str:
     return name[:150] or "upload"
 
 
+def _remove(path: Path) -> None:
+    """Delete a stored file. Windows refuses to unlink one that is read-only."""
+    if path.exists():
+        path.chmod(0o600)
+        path.unlink()
+
+
 class Library:
     def __init__(self, db: Database, data_dir: Path):
         self.db = db
@@ -54,6 +61,7 @@ class Library:
         meta = threemf.parse(temp_path)
         stored = f"{digest}.gcode.3mf"
         destination = self.files_dir / stored
+        _remove(destination)  # a leftover would be read-only and block the move on Windows
         shutil.move(str(temp_path), destination)
         destination.chmod(0o400)
         for plate in meta["plates"]:
@@ -136,6 +144,6 @@ class Library:
         with self.db.transaction():
             self.db.execute("DELETE FROM queue WHERE file_id=?", (file_id,))
             self.db.execute("DELETE FROM files WHERE id=?", (file_id,))
-        self.path_of(row).unlink(missing_ok=True)
+        _remove(self.path_of(row))
         for plate in row["meta"]["plates"]:
             self.thumbnail_path(row, plate["index"]).unlink(missing_ok=True)

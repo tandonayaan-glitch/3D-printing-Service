@@ -26,6 +26,9 @@ def _client(request: Request) -> str:
 
 
 def _is_loopback(request: Request) -> bool:
+    # A proxy or tunnel on this computer connects from loopback for remote visitors.
+    if any(h in request.headers for h in ("forwarded", "x-forwarded-for", "cf-connecting-ip")):
+        return False
     try:
         return ipaddress.ip_address(_client(request)).is_loopback
     except ValueError:
@@ -76,15 +79,15 @@ def setup(body: Credentials, request: Request, response: Response):
 def login(body: Credentials, request: Request, response: Response):
     s = services(request)
     key = _client(request)
-    wait = s.auth.limiter.retry_after(key)
+    wait = s.auth.retry_after(key)
     if wait > 0:
         raise HTTPException(429, f"Too many attempts; try again in {int(wait) + 1} s",
                             headers={"Retry-After": str(int(wait) + 1)})
     if not s.auth.verify(body.username, body.password):
-        s.auth.limiter.fail(key)
+        s.auth.failed(key)
         s.db.event("auth", "warning", f"Failed sign-in from {key}")
         raise HTTPException(401, "Incorrect username or password")
-    s.auth.limiter.reset(key)
+    s.auth.succeeded(key)
     token, csrf = s.auth.create_session()
     _set_cookie(request, response, token)
     return {"csrf": csrf}
@@ -101,12 +104,12 @@ def logout(request: Request, response: Response, _=Depends(require_auth)):
 def password(body: PasswordChange, request: Request, response: Response, _=Depends(require_auth)):
     s = services(request)
     key = _client(request)
-    if s.auth.limiter.retry_after(key) > 0:
+    if s.auth.retry_after(key) > 0:
         raise HTTPException(429, "Too many attempts; try again later")
     try:
         s.auth.change_password(body.current_password, body.new_password)
     except PermissionError as exc:
-        s.auth.limiter.fail(key)
+        s.auth.failed(key)
         raise HTTPException(403, str(exc)) from exc
     token, csrf = s.auth.create_session()
     _set_cookie(request, response, token)

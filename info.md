@@ -43,11 +43,11 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` (with `CJSON_DIR`, includes ESP32 allowlist) | 179 passed |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 182 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
-| `tools/e2e.sh` | all workflows OK, 0 layout problems, 0 page errors, 0 external requests |
+| `tools/e2e.sh` (Linux run; not repeated on Windows) | all workflows OK, 0 layout problems, 0 page errors, 0 external requests |
 | `tools/verify_with_bambu_studio.sh` | painted project sliced in two colours and read back |
 | `idf.py build` (ESP32-S3) | built, no warnings |
 | `npm audit`, `pip-audit` | no known vulnerabilities |
@@ -128,6 +128,11 @@ gateways use `/api/gateway/v1/*` with tokens.
    owner sent (own geometry, no logos, photos not in the repository);
    non-stacking messages.
 
+6. First run on Windows 11: deleting a library file failed (stored files are
+   read-only), fixed; the FTPS test stand-in looped on Windows, fixed in the test
+   only. Added a sign-in limit across all addresses, setup-token requirement
+   behind a local proxy, HSTS when `A1STUDIO_SECURE_COOKIE=1`.
+
 ## Owner preferences and decisions
 
 - Wants a modern, rounded, colourful look and realistic A1 + **AMS lite** drawings.
@@ -138,6 +143,10 @@ gateways use `/api/gateway/v1/*` with tokens.
   a stranger heat the printer. Offered Tailscale and `--set-account` instead.
 - A private demo page (sample data, single HTML file) is kept up to date with
   `python3 frontend/demo/build.py`; it is private to the owner's Claude account.
+
+- On 2026-12-31 the owner asked to "connect it to the domain". Not done: which
+  domain, and public or private access, are still open. Before any public route:
+  a stronger password, HTTPS, and a second gate in front of the sign-in page.
 
 ## E. Next steps
 

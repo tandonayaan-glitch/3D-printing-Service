@@ -1,9 +1,10 @@
+import os
 import threading
 import time
 
 import pytest
 from pyftpdlib.authorizers import DummyAuthorizer
-from pyftpdlib.handlers import TLS_FTPHandler
+from pyftpdlib.handlers import TLS_DTPHandler, TLS_FTPHandler
 from pyftpdlib.servers import ThreadedFTPServer
 
 from a1studio.printer import commands, tls
@@ -101,6 +102,18 @@ class ImplicitHandler(TLS_FTPHandler):
         TLS_FTPHandler.handle(self)
 
 
+class PrinterLikeDataHandler(TLS_DTPHandler):
+    def _do_ssl_shutdown(self):
+        # The client skips TLS shutdown, as the printer requires. pyftpdlib only
+        # notices that on POSIX and loops forever on Windows.
+        if os.name != "nt" or not self.receive:  # downloads and listings unwrap properly
+            return super()._do_ssl_shutdown()
+        self._ssl_closing = True
+        # Close past the TLS layer; the DTP handler then reports the transfer.
+        ssl_layer = next(c for c in type(self).__mro__ if c.__name__ == "SSLConnectionMixin")
+        super(ssl_layer, self).close()
+
+
 @pytest.fixture
 def ftps_server(certs, tmp_path):
     directory = certs[0]
@@ -110,7 +123,7 @@ def ftps_server(certs, tmp_path):
     authorizer.add_user("bblp", CODE, str(root), perm="elradfmw")
     handler = type("H", (ImplicitHandler,), {
         "authorizer": authorizer, "certfile": str(directory / "leaf.pem"),
-        "keyfile": str(directory / "leaf.key"), "tls_data_required": True,
+        "keyfile": str(directory / "leaf.key"), "tls_data_required": True, "dtp_handler": PrinterLikeDataHandler,
     })
     server = ThreadedFTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, kwargs={"timeout": 0.05}, daemon=True)

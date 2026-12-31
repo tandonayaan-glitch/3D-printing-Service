@@ -96,3 +96,21 @@ def test_account_can_be_set_at_the_server(authed, services):
     assert authed.get("/api/printer/status").status_code == 401  # old sessions ended
     with pytest.raises(ValueError):
         services.auth.set_admin("new-name", "short")
+
+
+def test_guessing_from_many_addresses_is_limited(authed, services):
+    for n in range(20):
+        services.auth.failed(f"10.0.0.{n}")
+    assert authed.post("/api/auth/login", json=CREDS).status_code == 429
+
+
+@pytest.mark.parametrize("header", ["X-Forwarded-For", "Forwarded", "CF-Connecting-IP"])
+def test_setup_through_a_local_proxy_needs_token(client, header):
+    r = client.post("/api/auth/setup", json=CREDS, headers={header: "203.0.113.9"})
+    assert r.status_code == 403
+
+
+def test_https_only_headers(client, services):
+    assert "strict-transport-security" not in client.get("/api/auth/state").headers
+    services.settings.secure_cookie = True
+    assert "max-age" in client.get("/api/auth/state").headers["strict-transport-security"]

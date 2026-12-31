@@ -83,6 +83,19 @@ class AuthService:
         self.session_seconds = session_hours * 3600
         self.idle_seconds = idle_minutes * 60
         self.limiter = RateLimiter()
+        # All addresses together: stops guessing spread over many addresses.
+        self.total_limiter = RateLimiter(free_attempts=20)
+
+    def retry_after(self, client: str) -> float:
+        return max(self.limiter.retry_after(client), self.total_limiter.retry_after("all"))
+
+    def failed(self, client: str) -> None:
+        self.limiter.fail(client)
+        self.total_limiter.fail("all")
+
+    def succeeded(self, client: str) -> None:
+        self.limiter.reset(client)
+        self.total_limiter.reset("all")
 
     def is_configured(self) -> bool:
         return self.db.one("SELECT id FROM users") is not None
