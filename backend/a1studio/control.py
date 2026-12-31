@@ -14,6 +14,7 @@ from typing import Callable
 from . import gcode_safety
 from .db import Database
 from .errors import NeedsConfirmation, Refused
+from .position import Position
 from .printer import commands, model
 from .printer.filaments import MATERIALS
 from .printer.manager import CommandResult, PrinterManager
@@ -25,6 +26,8 @@ MIN_EXTRUDE_TEMP = 170
 EXTRUDE_FEED = (30, 900)
 IDLE_STATES = {"IDLE", "FINISH", "FAILED"}
 PREHEAT = {"PLA": (220, 60), "PETG": (250, 70), "TPU": (230, 35), "ABS": (260, 90)}  # nozzle, bed
+# Sent without moving anything, so the tracked position survives them.
+STILL = ("Bed ", "Nozzle ", "Part fan", "Light", "Speed", "Feed rate", "Flow", "Preheat", "Cool down")
 PARK: dict[str, dict[str, float | None]] = {
     "front": {"y": 250.0}, "top": {"z": 200.0}, "centre": {"x": 128.0, "y": 128.0, "z": 100.0},
 }
@@ -43,6 +46,7 @@ class ControlService:
         self._busy_until = 0.0
         self._requests: OrderedDict[str, dict | None] = OrderedDict()
         self._requests_lock = threading.Lock()
+        self.position = Position()
         # Returns why manual actions must wait (a print being started or recovered).
         self.pending_reason: Callable[[], str | None] = lambda: None
 
@@ -75,6 +79,8 @@ class ControlService:
             raise Refused(f"{what} is disabled while the printer is {state or 'in an unknown state'}")
 
     def _send(self, action: str, payload: dict) -> dict:
+        if not action.startswith(STILL):
+            self.position.forget()  # movers record where they went once accepted
         result: CommandResult = self.manager.send(payload)
         self.db.insert(
             "commands", ts=time.time(), action=action, payload=json.dumps(payload),
@@ -281,9 +287,28 @@ class ControlService:
         if warnings and not confirm:
             raise NeedsConfirmation(" ".join(warnings))
         seconds = abs(distance) / (feed / 60) + 0.4
-        return self._exclusive_motion(
+        before = self.position.get()
+        result = self._exclusive_motion(
             seconds, f"Jog {axis.upper()} {distance:+g} mm", commands.jog(axis, distance, feed)
         )
+        self.position.shift(before, axis, distance)
+        return result
+
+    def home_to_centre(self, confirm: bool = False) -> dict:
+        """Home every axis, then go to a known spot so the position can be followed."""
+        telemetry = self._telemetry()
+        self._require_idle(telemetry, "Homing")
+        spot = {a: float(v) for a, v in PARK["centre"].items() if v is not None}
+        if not confirm:
+            raise NeedsConfirmation(
+                f"Home all axes, then move to X {spot['x']:g}, Y {spot['y']:g}, Z {spot['z']:g}? "
+                "The build plate must be empty."
+            )
+        away = commands.move_absolute(dict(spot), FEED_LIMITS["x"][2], FEED_LIMITS["z"][2], True)
+        block = commands.home("")["print"]["param"].rstrip("\n") + "\n" + away["print"]["param"]
+        result = self._exclusive_motion(45.0, "Home all and centre", commands.gcode(block))
+        self.position.set(dict(spot))
+        return result
 
     def move_absolute(self, targets: dict[str, float | None], feed_xy: int | None = None,
                       feed_z: int | None = None, confirm: bool = False) -> dict:
@@ -313,10 +338,13 @@ class ControlService:
         seconds = max((model.BUILD_VOLUME[a] / ((feed_z if a == "z" else feed_xy) / 60)
                        for a in wanted), default=1.0)
         z_first = wanted.get("z", 0) >= 20
-        return self._exclusive_motion(
+        before = self.position.get()
+        result = self._exclusive_motion(
             seconds, "Move to " + " ".join(f"{a.upper()}{v:g}" for a, v in wanted.items()),
             commands.move_absolute(wanted, feed_xy, feed_z, z_first),
         )
+        self.position.set({**before, **wanted})
+        return result
 
     # -- filament ------------------------------------------------------------
     def _require_hot(self, telemetry: dict) -> None:

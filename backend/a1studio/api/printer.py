@@ -274,6 +274,11 @@ def home(body: Home, request: Request):
     return _run(request, body, lambda c: c.home(body.axes, body.confirm))
 
 
+@router.post("/motion/home-centre")
+def home_centre(body: Confirmable, request: Request):
+    return _run(request, body, lambda c: c.home_to_centre(body.confirm))
+
+
 @router.post("/motion/jog")
 def jog(body: Jog, request: Request):
     return _run(request, body, lambda c: c.jog(body.axis, body.distance, body.feed, body.confirm))
@@ -290,6 +295,7 @@ def motion_history(request: Request):
     s = services(request)
     return {
         "busy_seconds": s.control.motion_busy_for(),
+        "position": s.control.position.get(),
         "items": s.db.all(
             "SELECT id, ts, action, status, detail FROM commands WHERE action LIKE 'Jog %' "
             "OR action LIKE 'Home %' OR action LIKE 'Move %' ORDER BY id DESC LIMIT 30"),

@@ -19,6 +19,7 @@ from .db import Database
 from .errors import NeedsConfirmation, Refused
 from .library import Library
 from .monitor import Monitor
+from .position import end_of_print
 from .printer import commands
 from .printer.ftps import StorageError
 from .printer.manager import PrinterManager
@@ -274,6 +275,7 @@ class JobService:
         )
         if use_ams and self.db.get_setting("auto_refill", True):
             self._enable_auto_refill()
+        self.control.position.forget()
         result = self.manager.send(payload, timeout=15.0)
         self.db.insert("commands", ts=time.time(), action=f"Print {row['name']}",
                        payload=json.dumps(payload), status=result.status, detail=result.detail)
@@ -327,6 +329,7 @@ class JobService:
     def _print_finished(self, record: dict) -> None:
         item = self.db.one("SELECT * FROM queue WHERE id=?", (record["queue_id"] or -1,))
         outcome = record["state"]
+        self._position_after(record)
         if item:
             completed = item["completed"] + (outcome == "success")
             failed = item["failed"] + (outcome == "failed")
@@ -339,6 +342,18 @@ class JobService:
                                       "nozzle is clean, then confirm the plate and resume")
         if not self.paused and self.next_item():
             self.monitor.notify("queue", "warning", "Queue is waiting: clear the build plate and confirm")
+
+    def _position_after(self, record: dict) -> None:
+        """A finished file of ours leaves the head where its last moves put it."""
+        self.control.position.forget()
+        if record["state"] != "success" or record["source"] != "studio" or not record["file_id"]:
+            return
+        try:
+            row = self.library.get(record["file_id"])
+            gcode = self.library.plate(row, record["plate"])["gcode"]
+            self.control.position.set(end_of_print(self.library.path_of(row), gcode))
+        except (KeyError, OSError, ValueError):
+            pass  # the file was removed; the position simply stays unknown
 
     def confirm_plate_clear(self) -> None:
         status = self.manager.status()

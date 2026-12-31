@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, House, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { DragPrinter } from '../components/DragPrinter';
+import { DragPrinter, type Position } from '../components/DragPrinter';
 import { PrinterDetails } from '../components/PrinterDetails';
 import { PrinterLayout } from '../components/PrinterSide';
 import { Badge, Callout, Card, Disconnected, Empty, Page, PlateBanner, Segmented, Unavailable, useCan } from '../components/ui';
@@ -15,7 +15,7 @@ const parse = (text: string) => (text.trim() === '' || !Number.isFinite(Number(t
 export default function Movement() {
   const { live, act, toast } = useStore();
   const t = live.status?.telemetry;
-  const history = useData<{ items: { id: number; ts: number; action: string; status: string }[] }>('/motion/history', 3000);
+  const history = useData<{ items: { id: number; ts: number; action: string; status: string }[]; position: Position }>('/motion/history', 1500);
   const [step, setStep] = useState('1');
   const [feed, setFeed] = useState({ xy: '3000', z: '600' });
   const [relative, setRelative] = useState<Record<Axis, string>>({ x: '', y: '', z: '' });
@@ -58,9 +58,10 @@ export default function Movement() {
         <div className="card flex flex-wrap items-center gap-2 !py-2.5 text-[13px]">
           <span className="label mr-1">Homing</span>
           {(['x', 'y', 'z'] as Axis[]).map((a) => <Badge key={a} tone={homed?.[a] ? 'good' : 'neutral'}>{a.toUpperCase()}: {homed ? (homed[a] ? 'homed' : 'not homed') : 'unknown'}</Badge>)}
-          <span className="ml-auto text-xs text-muted">The A1 does not report its position, so none is shown.</span>
+          <span className="ml-auto text-xs text-muted">The A1 does not report its position; the drawing follows what A1 Studio sends.</span>
         </div>
-        <DragPrinter disabled={blocked} move={jog} />
+        <DragPrinter disabled={blocked} move={jog} position={history.data?.position}
+          home={async () => { await act('/motion/home-centre', {}, { idempotent: true }); history.reload(); }} />
         <Card title="Jog" actions={<Segmented label="Increment in millimetres" value={Number(step)} onChange={(v) => setStep(String(v))} options={STEPS.map((s) => [s, String(s)] as const)} />}>
           <div className="mx-auto flex max-w-md gap-3">
             <div className="grid flex-1 grid-cols-3 gap-1.5">

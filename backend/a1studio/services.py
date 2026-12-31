@@ -70,6 +70,7 @@ class Services:
         self.manager.subscribe(self.monitor.handle)
         self._drop_link = False
         self.manager.subscribe(self._connection_policy)
+        self.manager.subscribe(self._watch_position)
         self.gateways = GatewayRegistry(self.db)
         self.sessions = SessionHub()
         self._stop = threading.Event()
@@ -143,6 +144,17 @@ class Services:
         if kind == "connection" and not data and not self.recovery.settings()["auto_reconnect"]:
             self._drop_link = True  # stopped from the background thread, not the link's own
 
+    def _watch_position(self, kind: str, data: object) -> None:
+        """Forget the tracked position whenever something else may have moved the printer."""
+        if kind == "connection" and not data:
+            self.control.position.forget()
+        elif kind == "state":
+            state = self.manager.state
+            if state.is_busy:
+                self.control.position.forget()
+            homed = state.snapshot()["homed"] or {}
+            self.control.position.forget("".join(a for a in "xyz" if homed.get(a) is False))
+
     def apply_connection_policy(self) -> None:
         if self._drop_link and self.manager.link is not None:
             self.manager.link.stop()
@@ -190,6 +202,7 @@ class Services:
                 self.manager.detach()
 
     def connect(self) -> None:
+        self.control.position.forget()
         # Whatever happens to a tracked print while the link is replaced is unseen.
         self.recovery.interrupted("reconnected", "The printer connection was re-established")
         # The queue never carries on by itself across a change of connection.

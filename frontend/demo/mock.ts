@@ -67,7 +67,7 @@ function get(path: string): unknown {
       remaining_seconds: 42600, remaining_grams: 234, has_unlimited: true, estimate_incomplete: false }),
     '/files': () => ({ files, folders: [] }), '/history': () => prints, '/temperatures': temps, '/presets': () => [],
     '/events': () => [{ id: 2, ts: now() - 900, kind: 'print', level: 'info', message: 'Sent Planter pot to the printer' }],
-    '/motion/history': () => ({ busy_seconds: 0, items: history }),
+    '/motion/history': () => ({ busy_seconds: 0, items: history, position: { x: 128, y: 128, z: 100 } }),
     '/nozzles': () => ({ reported: { diameter: 0.4, material: 'stainless_steel' }, items: [{ id: 1, diameter: 0.4, material: 'stainless_steel', label: 'Stock', installed_at: now() - 4e6, active: 1, print_seconds: 410000, filament_g: 1850, notes: '' }] }),
     '/spools': () => [{ id: 1, name: 'PLA Green', material: 'PLA', color: '#2ba84a', total_g: 1000, used_g: 420, cost: null, active: 1, notes: '' }],
     '/maintenance': () => ({ print_hours: 114, items: [{ id: 1, task: 'Clean build plate', interval_hours: 25, interval_days: 14, hours_since: 31, days_since: 9, due: true }, { id: 2, task: 'Lubricate Z lead screws', interval_hours: 300, interval_days: 90, hours_since: 114, days_since: 40, due: false }] }),
@@ -108,6 +108,8 @@ function post(path: string, body: Record<string, unknown>): boolean {
   } else if (path === '/motion/jog' || path === '/motion/home') {
     if (t.busy) throw new Error('Jogging is disabled during a print. Press Stop print first.');
     history.unshift({ id: history.length + 1, ts: now(), status: 'demo', action: path.endsWith('home') ? `Home ${body.axes || 'all'}` : `Jog ${String(body.axis).toUpperCase()} ${body.distance} mm` });
+  } else if (path === '/motion/home-centre') {
+    if (t.busy) throw new Error('Homing is disabled during a print. Press Stop print first.');
   } else if (path === '/plate/clear') plateClear = true;
   else if (path === '/queue/pause' || path === '/queue/resume') queuePaused = path.endsWith('pause');
   else return false;

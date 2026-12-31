@@ -43,7 +43,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 201 passed, 2 ESP32 skipped |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 206 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -172,6 +172,11 @@ gateways use `/api/gateway/v1/*` with tokens.
 13. Failed uploads are retried (3 tries; nothing is started by an upload).
     Pauses and faults now show fix-it steps (`recovery.FIXES`, general advice,
     not checked on a real A1). Print commands are still never resent.
+
+14. Tracked position (`position.py`): set by the diagram's Home button (G28 then
+    centre), jogs, absolute moves and the last moves of a finished studio print;
+    forgotten on anything else. Never measured; unverified on a real A1. No
+    ESP32 is used for it.
 
 ## Owner preferences and decisions
 
