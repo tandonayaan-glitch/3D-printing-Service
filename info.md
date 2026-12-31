@@ -153,6 +153,11 @@ gateways use `/api/gateway/v1/*` with tokens.
    result and browser; never the password. Forwarding headers are believed only
    from a proxy on the same computer. Sign-in screen no longer hints who may enter.
 
+10. Public demo (made-up data, no server) at
+    https://tandonayaan-glitch.github.io/3D-printing-Service/, served from the
+    `gh-pages` branch. Rebuild with `python frontend/demo/build.py`; it does not
+    update by itself.
+
 ## Owner preferences and decisions
 
 - Wants a modern, rounded, colourful look and realistic A1 + **AMS lite** drawings.
