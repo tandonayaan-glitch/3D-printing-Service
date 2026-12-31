@@ -92,7 +92,7 @@ function GoogleSignIn() {
           <h1 className="mt-8 text-[28px] font-semibold leading-tight tracking-[-0.03em]">Welcome back</h1>
           <p className="mt-2 text-[13px] text-muted">Sign in to your printer studio.</p>
           {refused && (
-            <p className="mt-5 rounded-xl bg-critical/10 px-3 py-2 text-[13px] text-critical" role="alert">That account was not accepted. Try again with the approved one.</p>
+            <p className="mt-5 rounded-xl bg-critical/10 px-3 py-2 text-[13px] text-critical" role="alert">Sign-in failed. Please try again.</p>
           )}
           <a href="/api/auth/google/start" className="mt-7 flex h-12 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-white text-sm font-semibold text-[#1f1f1f] transition hover:-translate-y-px hover:shadow-lg">
             <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
@@ -103,7 +103,6 @@ function GoogleSignIn() {
             </svg>
             Sign in with Google
           </a>
-          <p className="mt-6 text-xs text-muted">Private. Only the approved account can get in.</p>
         </div>
       </div>
     </main>
