@@ -85,7 +85,7 @@ export default function AmsPanel() {
           <li>One AMS lite gives 4 colours. The A1 cannot take a second unit.</li>
           <li>Setting a colour here tells the printer what you loaded; it does not move anything.</li>
           <li>Colour changes purge filament into the waste chute: more changes mean more time and waste.</li>
-          <li>Backup spools (auto refill) are switched on from the printer's screen.</li>
+          <li>Auto refill is switched on for every AMS print: a spare spool of the same type and colour takes over when one runs out.</li>
         </ul>
       </Card>
     </div>

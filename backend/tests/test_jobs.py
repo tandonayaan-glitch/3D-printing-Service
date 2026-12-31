@@ -188,3 +188,27 @@ def test_next_job_includes_remaining_copies_of_the_running_one(services, sim, ad
     finish(services, sim)
     clear_and_tick(services)
     assert services.jobs.overview()["next"] is None
+
+
+def sent_options(sim):
+    return [m["print"] for m in sim.received if m.get("print", {}).get("command") == "print_option"]
+
+
+def test_ams_prints_switch_auto_refill_on_first(services, sim, add_file):
+    services.jobs.start(add_file()["id"], 1, {"use_ams": True, "ams_mapping": [0]},
+                        plate_confirmed=True, accept_warnings=True)
+    commands = [m["print"]["command"] for m in sim.received if "print" in m]
+    assert commands.index("print_option") < commands.index("project_file")
+    assert sent_options(sim)[0]["auto_switch_filament"] is True
+
+
+def test_auto_refill_respects_being_switched_off(services, sim, add_file):
+    services.control.set_option("auto_switch_filament", False)
+    services.jobs.start(add_file()["id"], 1, {"use_ams": True, "ams_mapping": [0]},
+                        plate_confirmed=True, accept_warnings=True)
+    assert [o["auto_switch_filament"] for o in sent_options(sim)] == [False]
+
+
+def test_external_spool_prints_leave_auto_refill_alone(services, sim, add_file):
+    services.jobs.start(add_file()["id"], 1, {}, plate_confirmed=True)
+    assert not sent_options(sim)

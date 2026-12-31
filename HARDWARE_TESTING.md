@@ -68,6 +68,7 @@ Add `--lan` only if another device (or a gateway) must reach it.
 
 - [ ] Colour Studio → AMS lite: re-read one slot's tag (the spool turns)
 - [ ] Turn auto refill and empty-feed detection on, then off; check the printer screen
+- [ ] Start an AMS print and check the screen shows auto refill on; with two matching spools, let one run out and watch the change
 - [ ] Press **Sync** (top bar) and compare nozzle and spools with the printer
 - [ ] Preheat PLA, then Cool down
 - [ ] After homing: Head up, Centre, Bed forward, with an empty plate

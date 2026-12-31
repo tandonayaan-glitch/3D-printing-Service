@@ -263,6 +263,8 @@ class JobService:
             vibration_cali=options["vibration_cali"], timelapse=options["timelapse"],
             use_ams=use_ams, ams_mapping=mapping,
         )
+        if use_ams and self.db.get_setting("auto_refill", True):
+            self._enable_auto_refill()
         result = self.manager.send(payload, timeout=15.0)
         self.db.insert("commands", ts=time.time(), action=f"Print {row['name']}",
                        payload=json.dumps(payload), status=result.status, detail=result.detail)
@@ -278,6 +280,19 @@ class JobService:
             raise Refused(result.detail or "The printer did not accept the print")
         self.monitor.notify("print", "info", f"Sent {row['name']} (plate {plate_index}) to the printer")
         return print_id
+
+    def _enable_auto_refill(self) -> None:
+        """Ask the printer to carry on from a matching spool when one runs out.
+
+        Best effort: a refusal is reported but never stops the print.
+        """
+        payload = commands.print_option("auto_switch_filament", True)
+        result = self.manager.send(payload)
+        self.db.insert("commands", ts=time.time(), action="Auto refill on",
+                       payload=json.dumps(payload), status=result.status, detail=result.detail)
+        if not result.ok:
+            self.monitor.notify("print", "warning",
+                                "Auto refill could not be switched on; check it on the printer screen")
 
     # -- engine --------------------------------------------------------------
     def tick(self) -> None:

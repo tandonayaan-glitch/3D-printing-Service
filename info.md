@@ -43,7 +43,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 195 passed, 2 ESP32 skipped |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 198 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -164,6 +164,10 @@ gateways use `/api/gateway/v1/*` with tokens.
     The public demo was rebuilt with these.
 - Owner asked for a shorter demo address: rename the repository to `a1-studio`
   (needs the owner signed in to GitHub). Not done yet.
+
+12. AMS prints started by A1 Studio switch the printer's auto refill on first
+    (setting `auto_refill`, follows the Filament page switch). Unverified on a
+    real A1. Owner: never pause on runout unless continuing risks damage.
 
 ## Owner preferences and decisions
 

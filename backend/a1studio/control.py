@@ -462,7 +462,10 @@ class ControlService:
         }
         if name not in builders:
             raise Refused("Unknown option")
-        return self._send(f"{name} {'on' if enabled else 'off'}", builders[name](enabled))
+        result = self._send(f"{name} {'on' if enabled else 'off'}", builders[name](enabled))
+        if name == "auto_switch_filament":
+            self.db.set_setting("auto_refill", enabled)  # print starts follow this choice
+        return result
 
     # -- console -------------------------------------------------------------
     def console_gcode(self, text: str, confirm: bool = False) -> dict:

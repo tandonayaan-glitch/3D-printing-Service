@@ -57,7 +57,7 @@ Each was skipped or limited as described; everything else was built.
 | Change colours to anything by software alone | Colour comes from the filament on the spool | Map each filament to a slot; preview any colour |
 | More than 4 colours in one print | The A1 takes one AMS lite | Palette warns above 4 |
 | Texture or image painting, stickers, text on the model | Not built | Brush, smart fill, stripes, full fill |
-| Switch on AMS backup spools from the app | Command not verified for A1 | Use the printer's screen |
+| Carry on with a different material or colour when a spool runs out | The printer only refills from a matching spool | A1 Studio switches auto refill on for AMS prints (command not verified on a real A1) |
 
 ## Security limits
 
