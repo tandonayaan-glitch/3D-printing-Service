@@ -102,6 +102,11 @@ const PAGES = [['/', 'Dashboard'], ['/monitoring', 'Monitoring'], ['/control', '
   await page.getByRole('tab', { name: 'AMS lite' }).click(); await page.getByText('locked while a print is running').waitFor(); await shot('10-studio-ams');
 
   await button('Stop print').click(); await dialogYes(); await page.getByRole('button', { name: 'Stop print' }).waitFor({ state: 'detached' }); ok('stopped with confirmation');
+  await button('Sync with printer').click(); await page.getByText(/Synced with printer: 0.4 mm nozzle, 4 AMS slots/).first().waitFor(); ok('sync with printer');
+  await page.getByRole('button', { name: 'Slot 2', exact: true }).click(); await page.getByText('What is in AMS slot 2?').waitFor(); await button('Cancel').click(); ok('AMS drawing opens a slot');
+  await go('/control'); await button('Preheat PLA').click(); await dialogYes(); await page.getByText('Preheating for PLA').waitFor();
+  await button('Cool down').click(); await page.getByText('Heaters and fan off').waitFor(); ok('preheat (confirmed) and cool down');
+  await go('/colour'); await page.getByRole('tab', { name: 'AMS lite' }).click(); await shot('10b-ams-lite');
   await page.getByRole('button', { name: 'Set colour' }).first().click(); await button('Purple').click();
   await button('Save to printer').click(); await page.getByText('Saved to printer').waitFor(); ok('slot colour saved');
 

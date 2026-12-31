@@ -2,6 +2,7 @@ import { CirclePause, CirclePlay, CircleStop, Eraser, Fan, Flame, Gauge, Lightbu
 import { useState } from 'react';
 import { NumberControl } from '../components/NumberControl';
 import { PrinterLayout } from '../components/PrinterSide';
+import { QuickActions } from '../components/QuickActions';
 import { Callout, Card, Disconnected, Page, Segmented, Unavailable, useCan } from '../components/ui';
 import { jobName } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -30,6 +31,7 @@ export default function Control() {
       <Disconnected />
       <Unavailable names={['temperature_control', 'fan_control', 'light_control', 'speed_control', 'print_control', 'calibration', 'print_options']} />
       <PrinterLayout>
+        <QuickActions />
         {section === 'temperature' && (
           <>
             <div className="grid gap-4 md:grid-cols-2">

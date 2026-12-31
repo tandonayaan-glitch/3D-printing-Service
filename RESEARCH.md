@@ -177,6 +177,9 @@ that it was tried on an A1.
 | Camera | TLS 6000, 80-byte login, JPEG frames | ha-bambulab; tested against a local stand-in | Assumed |
 | Developer Mode | `fun` bit `0x20000000` | ha-bambulab | Matches |
 | M220, M221 | `gcode_line` | No A1 confirmation | Experimental |
+| AMS auto refill, empty-feed detection | `print_option` `auto_switch_filament`, `air_print_detect` | Bambu Studio | Matches |
+| AMS tag reading settings, re-read a tag | `ams_user_setting`, `ams_get_rfid` (Studio also sends `mode`; A1 Studio omits it) | Bambu Studio | Matches, except `mode` |
+| Retry or confirm a filament change | `ams_control` `resume` / `done` | Bambu Studio, ha-bambulab | Matches |
 
 ### Painted 3MF, verified
 

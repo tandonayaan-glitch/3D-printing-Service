@@ -24,6 +24,10 @@ FEED_LIMITS = {"x": (300, 12000, 3000), "y": (300, 12000, 3000), "z": (60, 900, 
 MIN_EXTRUDE_TEMP = 170
 EXTRUDE_FEED = (30, 900)
 IDLE_STATES = {"IDLE", "FINISH", "FAILED"}
+PREHEAT = {"PLA": (220, 60), "PETG": (250, 70), "TPU": (230, 35), "ABS": (260, 90)}  # nozzle, bed
+PARK: dict[str, dict[str, float | None]] = {
+    "front": {"y": 250.0}, "top": {"z": 200.0}, "centre": {"x": 128.0, "y": 128.0, "z": 100.0},
+}
 
 
 def _decimals(value: float) -> float:
@@ -378,6 +382,58 @@ class ControlService:
             commands.filament_setting(tray_id, info_idx, material, color, low, high),
         )
 
+    # -- quick actions -------------------------------------------------------
+    def preheat(self, material: str, confirm: bool = False) -> dict:
+        telemetry = self._telemetry()
+        self._require_idle(telemetry, "Preheating")
+        if material not in PREHEAT:
+            raise Refused(f"Choose one of: {', '.join(PREHEAT)}")
+        nozzle, bed = PREHEAT[material]
+        if not confirm:
+            raise NeedsConfirmation(f"Heat the nozzle to {nozzle} C and the bed to {bed} C? Stay with the printer.")
+        self._send(f"Preheat {material}: bed {bed} C", commands.bed_temp(bed))
+        return self._send(f"Preheat {material}: nozzle {nozzle} C", commands.nozzle_temp(nozzle))
+
+    def cooldown(self) -> dict:
+        self._require_idle(self._telemetry(), "Cooling down")
+        self._send("Cool down: bed off", commands.bed_temp(0))
+        self._send("Cool down: nozzle off", commands.nozzle_temp(0))
+        return self._send("Cool down: fan off", commands.part_fan(0))
+
+    def park(self, position: str, confirm: bool = False) -> dict:
+        """A named absolute move, with every check of a typed one."""
+        if position not in PARK:
+            raise Refused("Unknown position")
+        return self.move_absolute(dict(PARK[position]), confirm=confirm)
+
+    # -- AMS -----------------------------------------------------------------
+    def _require_not_printing(self) -> dict:
+        telemetry = self._telemetry()
+        self._require_free()
+        if telemetry["gcode_state"] not in IDLE_STATES | {"PAUSE"}:
+            raise Refused("The AMS cannot be operated during a print")
+        return telemetry
+
+    def ams_action(self, action: str, confirm: bool = False) -> dict:
+        self._require_not_printing()
+        if action not in ("resume", "done"):
+            raise Refused("Unknown AMS action")
+        if not confirm:
+            raise NeedsConfirmation("The printer may move and feed filament. Is it safe to continue?")
+        return self._send(f"AMS {action}", commands.ams_control(action))
+
+    def read_tag(self, tray_id: int, confirm: bool = False) -> dict:
+        telemetry = self._require_not_printing()
+        if tray_id == 254 or tray_id not in {t["id"] for t in telemetry["trays"]}:
+            raise Refused("That AMS slot is not reported by the printer")
+        if not confirm:
+            raise NeedsConfirmation("The AMS will turn the spool to read its tag. Continue?")
+        return self._send(f"Read tag of slot {tray_id + 1}", commands.ams_read_tag(tray_id))
+
+    def ams_settings(self, on_insert: bool, on_startup: bool, remaining: bool) -> dict:
+        self._require_not_printing()
+        return self._send("AMS tag reading", commands.ams_read_settings(on_insert, on_startup, remaining))
+
     # -- calibration and options --------------------------------------------
     def calibrate(self, bed_level: bool, vibration: bool, motor_noise: bool, confirm: bool = False) -> dict:
         telemetry = self._telemetry()
@@ -401,6 +457,8 @@ class ControlService:
             "camera_record": commands.camera_record,
             "auto_recovery": lambda v: commands.print_option("auto_recovery", v),
             "sound_enable": lambda v: commands.print_option("sound_enable", v),
+            "auto_switch_filament": lambda v: commands.print_option("auto_switch_filament", v),
+            "air_print_detect": lambda v: commands.print_option("air_print_detect", v),
         }
         if name not in builders:
             raise Refused("Unknown option")

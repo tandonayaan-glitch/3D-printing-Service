@@ -3,6 +3,7 @@ import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
 import { PrinterArt } from '../components/PrinterArt';
+import { QuickActions } from '../components/QuickActions';
 import { Badge, CameraView, Callout, Card, Empty, Page, PlateBanner, Progress, Skeleton, useCan } from '../components/ui';
 import { duration, jobName, value, when } from '../lib/format';
 import { SAMPLE, sampleTrend } from '../lib/sample';
@@ -46,7 +47,7 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
   const control = (path: string, body: Record<string, unknown> = {}) => act(path, body, { success: 'Accepted by printer', idempotent: true });
   return (
     <Card className="overflow-hidden !p-0">
-      <div className="grid gap-x-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+      <div className="grid gap-x-6 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
         <div className="relative flex items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
           <PrinterArt t={t} online={online || sample} className="w-full max-w-sm" />
           <span className="absolute left-3 top-3 text-xs font-medium text-muted">Bambu Lab A1</span>
@@ -133,6 +134,8 @@ export default function Dashboard() {
           {sample ? <Empty icon={Printer} title="No camera feed">A live view appears here when a printer is connected.</Empty> : <CameraView fill />}
         </Card>
       </div>
+
+      {!sample && <QuickActions />}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)]">
         <Card title="Temperatures" icon={Thermometer} actions={shown ?? open('/control', 'Set')}>

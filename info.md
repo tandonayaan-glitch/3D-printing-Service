@@ -32,6 +32,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 | Paint tool and painted 3MF export | Unit tests; **verified with Bambu Studio 02.09's command-line slicer**; app window not tried |
 | Redesigned UI (17 pages) | Browser walkthrough at 1440, 1024, 390 px, light and dark |
 | Interactive simulator | Automated tests and browser walkthrough |
+| Sync, preheat/cool down, park moves, AMS controls (`sync.py`, `control.py`) | Simulator; commands unverified on hardware |
 | Linux gateway | Installed, paired and driven on x86 with a simulated printer |
 | Termux gateway | Same agent; installer never run on Android |
 | ESP32-S3 | Compiles (IDF 5.4); allowlist host-tested; never run |
@@ -40,7 +41,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` (with `CJSON_DIR`, includes ESP32 allowlist) | 168 passed |
+| `pytest` (with `CJSON_DIR`, includes ESP32 allowlist) | 179 passed |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { AmsActions } from '../components/AmsActions';
+import { AmsUnit } from '../components/AmsLite';
 import { Card, Empty, Unavailable, useCan } from '../components/ui';
 import { useStore } from '../lib/store';
 import type { Tray } from '../lib/types';
@@ -30,6 +32,14 @@ export default function AmsPanel() {
     <div className="space-y-5">
       <Unavailable names={['filament_change']} />
       {busy && <p className="tile text-sm text-warning">Slot colours and loading are locked while a print is running.</p>}
+      {trays.some((x) => x.id !== 254) && (
+        <Card title="AMS lite" description={busy ? 'Locked while printing' : 'Click a spool to set its colour'}>
+          <svg viewBox="-110 -108 220 244" className="mx-auto w-full max-w-sm" role="group" aria-label="AMS lite slots">
+            <AmsUnit x={0} y={0} trays={trays} active={t?.active_tray ?? null} onPick={can('filament_change') && !busy ? edit : undefined} />
+          </svg>
+          <AmsActions />
+        </Card>
+      )}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
         {trays.map((tray) => (
           <div key={tray.id} className={`card flex flex-col items-center gap-2 text-center ${editing === tray.id ? '!border-accent' : ''}`}>

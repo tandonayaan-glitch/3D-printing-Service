@@ -66,6 +66,12 @@ Add `--lan` only if another device (or a gateway) must reach it.
 - [ ] Unload, then load the external spool. **The external-spool load command is
       the least certain one**: the two reference programs disagree about it.
 
+- [ ] Colour Studio → AMS lite: re-read one slot's tag (the spool turns)
+- [ ] Turn auto refill and empty-feed detection on, then off; check the printer screen
+- [ ] Press **Sync** (top bar) and compare nozzle and spools with the printer
+- [ ] Preheat PLA, then Cool down
+- [ ] After homing: Head up, Centre, Bed forward, with an empty plate
+
 ## 7. Printing
 - [ ] Upload a small real Bambu Studio export; check thumbnail, time, weight, nozzle
 - [ ] Colour Studio → Print preview shows its toolpaths

@@ -33,6 +33,7 @@ _PRINT_COMMANDS = {
     "clean_print_error": "print_control", "skip_objects": "print_control",
     "print_speed": "speed_control", "ams_change_filament": "filament_change",
     "ams_filament_setting": "filament_change",
+    "ams_control": "filament_change", "ams_get_rfid": "filament_change", "ams_user_setting": "print_options",
     "calibration": "calibration", "project_file": "print_start", "print_option": "print_options",
 }
 

@@ -138,6 +138,20 @@ def change_filament(load: bool, tray_id: int, temperature: int) -> dict:
     )
 
 
+def ams_control(action: str) -> dict:
+    """"resume" retries a filament change, "done" says the filament is in."""
+    return _msg("print", "ams_control", param=action)
+
+
+def ams_read_tag(tray_id: int) -> dict:
+    return _msg("print", "ams_get_rfid", ams_id=tray_id // 4, slot_id=tray_id % 4)
+
+
+def ams_read_settings(on_insert: bool, on_startup: bool, remaining: bool) -> dict:
+    return _msg("print", "ams_user_setting", ams_id=-1, startup_read_option=on_startup,
+                tray_read_option=on_insert, calibrate_remain_flag=remaining)
+
+
 def calibration(bed_level: bool, vibration: bool, motor_noise: bool) -> dict:
     option = (1 << 1 if bed_level else 0) | (1 << 2 if vibration else 0) | (1 << 3 if motor_noise else 0)
     return _msg("print", "calibration", option=option)

@@ -14,6 +14,7 @@ from starlette.background import BackgroundTask
 
 from .. import gcode_safety
 from ..errors import Refused
+from ..sync import sync_from_printer
 from ..printer.camera import FrameSource
 from ..printer.filaments import MATERIALS
 from .deps import COOKIE, Body, require_auth, services
@@ -86,6 +87,28 @@ class Slot(Confirmable):
     tray_id: int
     material: str
     color: str
+
+
+class Preheat(Confirmable):
+    material: str
+
+
+class Park(Confirmable):
+    position: str
+
+
+class AmsAction(Confirmable):
+    action: str
+
+
+class ReadTag(Confirmable):
+    tray_id: int
+
+
+class AmsSettings(Confirmable):
+    on_insert: bool
+    on_startup: bool
+    remaining: bool
 
 
 class Calibration(Confirmable):
@@ -292,6 +315,41 @@ def materials():
 @router.post("/filament/slot")
 def slot(body: Slot, request: Request):
     return _run(request, body, lambda c: c.set_slot(body.tray_id, body.material, body.color))
+
+
+@router.post("/control/preheat")
+def preheat(body: Preheat, request: Request):
+    return _run(request, body, lambda c: c.preheat(body.material, body.confirm))
+
+
+@router.post("/control/cooldown")
+def cooldown(body: Confirmable, request: Request):
+    return _run(request, body, lambda c: c.cooldown())
+
+
+@router.post("/motion/park")
+def park(body: Park, request: Request):
+    return _run(request, body, lambda c: c.park(body.position, body.confirm))
+
+
+@router.post("/filament/ams-action")
+def ams_action(body: AmsAction, request: Request):
+    return _run(request, body, lambda c: c.ams_action(body.action, body.confirm))
+
+
+@router.post("/filament/read-tag")
+def read_tag(body: ReadTag, request: Request):
+    return _run(request, body, lambda c: c.read_tag(body.tray_id, body.confirm))
+
+
+@router.post("/filament/ams-settings")
+def ams_settings(body: AmsSettings, request: Request):
+    return _run(request, body, lambda c: c.ams_settings(body.on_insert, body.on_startup, body.remaining))
+
+
+@router.post("/printer/sync")
+def sync(request: Request):
+    return sync_from_printer(services(request))
 
 
 # -- printer storage -----------------------------------------------------------

@@ -45,7 +45,10 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
   history, fans, spools, camera, queue, recent prints, connection. While nothing
   is connected it shows clearly labelled sample data with controls disabled.
 - **Printer:** temperatures, fan, light, speed; jog, home and position;
-  load, unload, extrude; nozzle records.
+  load, unload, extrude; nozzle records. One-tap preheat, cool down, park moves
+  and camera snapshot; AMS retry, tag reading, auto refill and empty-feed detection.
+- **Sync:** the button in the top bar asks the printer for its spools, nozzle and
+  status again, and records the nozzle it reports.
 - **Library and queue:** sliced `.gcode.3mf` files in grid or list, search and
   sorting, compatibility badges, repeat counts and infinite repeat. Every copy
   waits for you to confirm the plate is clear.

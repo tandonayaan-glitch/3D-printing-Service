@@ -92,6 +92,9 @@ function post(path: string, body: Record<string, unknown>): boolean {
   else if (path === '/sim/print') Object.assign(t, { gcode_state: 'RUNNING', busy: true, stage: 'Printing', progress: 0, layer: 0 });
   else if (path === '/sim/action' && body.action === 'filament_runout') Object.assign(t, { gcode_state: 'PAUSE', stage: 'Filament runout' });
   else if (path === '/sim/action' && (body.action === 'finish' || body.action === 'fail')) Object.assign(t, { gcode_state: body.action === 'finish' ? 'FINISH' : 'FAILED', busy: false, progress: 100 });
+  else if (path === '/control/preheat') { t.nozzle_target = t.nozzle_temp = body.material === 'PLA' ? 220 : 250; t.bed_target = t.bed_temp = 60; }
+  else if (path === '/control/cooldown') { t.nozzle_target = t.bed_target = t.part_fan = 0; }
+  else if (['/printer/sync', '/motion/park', '/filament/ams-action', '/filament/read-tag', '/filament/ams-settings', '/control/option'].includes(path)) return true;
   else if (path === '/control/light') t.light_on = Boolean(body.on);
   else if (path === '/control/speed-level') {
     t.speed_level = Number(body.level);
