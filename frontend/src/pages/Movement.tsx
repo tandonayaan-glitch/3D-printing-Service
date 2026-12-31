@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, House, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { DragPrinter } from '../components/DragPrinter';
+import { PrinterDetails } from '../components/PrinterDetails';
 import { PrinterLayout } from '../components/PrinterSide';
 import { Badge, Callout, Card, Disconnected, Empty, Page, PlateBanner, Segmented, Unavailable, useCan } from '../components/ui';
 import { when } from '../lib/format';
@@ -25,8 +27,9 @@ export default function Movement() {
   const allHomed = !!homed && homed.x && homed.y && homed.z;
 
   const jog = async (axis: Axis, distance: number) => {
-    await act('/motion/jog', { axis, distance, feed: Number(axis === 'z' ? feed.z : feed.xy) }, { idempotent: true });
+    const sent = await act('/motion/jog', { axis, distance, feed: Number(axis === 'z' ? feed.z : feed.xy) }, { idempotent: true });
     history.reload();
+    return sent;
   };
   const jogStep = (axis: Axis, sign: number) => {
     const size = parse(step);
@@ -57,6 +60,7 @@ export default function Movement() {
           {(['x', 'y', 'z'] as Axis[]).map((a) => <Badge key={a} tone={homed?.[a] ? 'good' : 'neutral'}>{a.toUpperCase()}: {homed ? (homed[a] ? 'homed' : 'not homed') : 'unknown'}</Badge>)}
           <span className="ml-auto text-xs text-muted">The A1 does not report its position, so none is shown.</span>
         </div>
+        <DragPrinter disabled={blocked} move={jog} />
         <Card title="Jog" actions={<Segmented label="Increment in millimetres" value={Number(step)} onChange={(v) => setStep(String(v))} options={STEPS.map((s) => [s, String(s)] as const)} />}>
           <div className="mx-auto flex max-w-md gap-3">
             <div className="grid flex-1 grid-cols-3 gap-1.5">
@@ -127,6 +131,7 @@ export default function Movement() {
             </ul>
           ) : <Empty>No movements yet.</Empty>}
         </Card>
+        <PrinterDetails />
       </PrinterLayout>
     </Page>
   );

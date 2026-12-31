@@ -62,6 +62,7 @@ function get(path: string): unknown {
     '/filament/materials': () => ['PLA', 'PLA-CF', 'PETG', 'TPU', 'ABS', 'ASA', 'PC', 'PA', 'PVA'].map((name) => ({ name, nozzle_min: 190, nozzle_max: 260 })),
     '/auth/state': () => ({ configured: true, authenticated: true, username: 'demo', csrf: 'demo', needs_setup_token: false }),
     '/auth/attempts': () => ({ devices: [], recent: [] }),
+    '/auth/sessions': () => [{ created_at: now() - 3600, last_seen: now(), current: true }],
     '/queue': () => ({ paused: queuePaused, reason: queuePaused ? 'Paused by you' : null, plate_clear: plateClear, items: queue, active: 1, next: 1,
       remaining_seconds: 42600, remaining_grams: 234, has_unlimited: true, estimate_incomplete: false }),
     '/files': () => ({ files, folders: [] }), '/history': () => prints, '/temperatures': temps, '/presets': () => [],

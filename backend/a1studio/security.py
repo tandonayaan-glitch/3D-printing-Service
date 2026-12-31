@@ -189,6 +189,19 @@ class AuthService:
             self.db.execute("UPDATE sessions SET last_seen=? WHERE token_hash=?", (now, key))
         return row
 
+    def sessions(self, token: str) -> list[dict]:
+        """Who is signed in now, without anything that could be used to sign in."""
+        rows = self.db.all(
+            "SELECT token_hash, created_at, last_seen FROM sessions "
+            "WHERE expires_at >= ? AND last_seen >= ? ORDER BY last_seen DESC",
+            (time.time(), time.time() - self.idle_seconds))
+        mine = _digest(token)
+        return [{"created_at": r["created_at"], "last_seen": r["last_seen"],
+                 "current": r["token_hash"] == mine} for r in rows]
+
+    def end_other_sessions(self, token: str) -> None:
+        self.db.execute("DELETE FROM sessions WHERE token_hash != ?", (_digest(token),))
+
     def end_session(self, token: str | None) -> None:
         if token:
             self.db.execute("DELETE FROM sessions WHERE token_hash=?", (_digest(token),))

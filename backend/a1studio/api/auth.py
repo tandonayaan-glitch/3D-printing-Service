@@ -187,6 +187,19 @@ def attempts(request: Request, _=Depends(require_auth)):
     return services(request).auth.attempts()
 
 
+@router.get("/sessions")
+def sessions(request: Request, _=Depends(require_auth)):
+    return services(request).auth.sessions(request.cookies.get(COOKIE, ""))
+
+
+@router.post("/sessions/end-others")
+def end_others(request: Request, _=Depends(require_auth)):
+    s = services(request)
+    s.auth.end_other_sessions(request.cookies.get(COOKIE, ""))
+    s.db.event("auth", "info", "Signed out all other devices")
+    return {"ok": True}
+
+
 @router.post("/logout")
 def logout(request: Request, response: Response, _=Depends(require_auth)):
     services(request).auth.end_session(request.cookies.get(COOKIE))

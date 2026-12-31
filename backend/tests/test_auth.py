@@ -115,3 +115,13 @@ def test_https_only_headers(client, services):
     assert "strict-transport-security" not in client.get("/api/auth/state").headers
     services.settings.secure_cookie = True
     assert "max-age" in client.get("/api/auth/state").headers["strict-transport-security"]
+
+
+def test_other_devices_can_be_signed_out(authed, services):
+    other, _ = services.auth.create_session()
+    listed = authed.get("/api/auth/sessions").json()
+    assert len(listed) == 2 and sum(s["current"] for s in listed) == 1
+    assert "token" not in str(listed)
+    assert authed.post("/api/auth/sessions/end-others").status_code == 200
+    assert services.auth.get_session(other) is None
+    assert authed.get("/api/printer/status").status_code == 200

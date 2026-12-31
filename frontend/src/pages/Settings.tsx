@@ -169,6 +169,21 @@ function SignIns() {
   );
 }
 
+function Sessions() {
+  const { act } = useStore();
+  const { data, reload } = useData<{ created_at: number; last_seen: number; current: boolean }[]>('/auth/sessions', 15000);
+  return (
+    <Card title="Signed-in devices">
+      <ul className="divide-rows mb-3 text-[13px]">
+        {data?.map((s, i) => (
+          <li key={i} className="flex justify-between gap-3 py-1.5"><span>{s.current ? 'This device' : 'Another device'} · signed in {when(s.created_at)}</span><span className="text-muted">active {when(s.last_seen)}</span></li>
+        ))}
+      </ul>
+      <button className="btn" disabled={!data || data.length < 2} onClick={async () => { if (await act('/auth/sessions/end-others', {}, { success: 'Other devices signed out' })) reload(); }}>Sign out all other devices</button>
+    </Card>
+  );
+}
+
 type Section = 'printer' | 'storage' | 'account';
 
 export default function Settings() {
@@ -177,7 +192,7 @@ export default function Settings() {
     <Page title="Settings" actions={<Segmented label="Section" value={section} onChange={setSection} options={[['printer', 'Printer'], ['storage', 'Storage'], ['account', 'Account']]} />}>
       {section === 'printer' && <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><Connection /><Diagnostics /></div>}
       {section === 'storage' && <Storage />}
-      {section === 'account' && <><Account /><SignIns /></>}
+      {section === 'account' && <><Account /><Sessions /><SignIns /></>}
       <Link to="/maintenance" className="card flex items-center gap-3 text-[13px] hover:border-line-strong"><Wrench size={16} className="text-muted" aria-hidden /><span><b className="block">Maintenance</b><span className="text-muted">Service intervals now have their own page.</span></span></Link>
     </Page>
   );

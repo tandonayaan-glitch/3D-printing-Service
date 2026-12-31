@@ -43,7 +43,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 194 passed, 2 ESP32 skipped |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 195 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -157,6 +157,13 @@ gateways use `/api/gateway/v1/*` with tokens.
     https://tandonayaan-glitch.github.io/3D-printing-Service/, served from the
     `gh-pages` branch. Rebuild with `python frontend/demo/build.py`; it does not
     update by itself.
+
+11. Motion page: drag-to-move diagram (`DragPrinter.tsx`, one bounded jog per
+    drag, same interlocks; tried on the simulator only) and a panel of every
+    reading. Settings > Account lists signed-in devices and can sign out others.
+    The public demo has not been rebuilt with these.
+- Owner asked for a shorter demo address: rename the repository to `a1-studio`
+  (needs the owner signed in to GitHub). Not done yet.
 
 ## Owner preferences and decisions
 
