@@ -1,6 +1,6 @@
 # A1 Studio — handoff document
 
-Read this first, then inspect the repository. **The code is the source of truth**;
+Read this and [CHANGES.md](CHANGES.md) first, then inspect the repository. **The code is the source of truth**;
 fix this file if they disagree.
 
 ## A. Overview
@@ -13,7 +13,7 @@ fix this file if they disagree.
   FTPS 990, camera 6000 (or a gateway, or the built-in simulator). The browser
   never receives printer credentials. No cloud service is used.
 
-## B. State at 2026-12-31
+## B. State at 2027-01-01
 
 Everything below runs against the simulator and local stand-ins. **Nothing has
 been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
@@ -44,7 +44,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 | Check | Result |
 |---|---|
 | `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 207 passed, 2 ESP32 skipped |
-| `npm test` (vitest) | 13 passed |
+| `npm test` (vitest) | 17 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
 | `tools/e2e.sh` (Linux run; not repeated on Windows) | all workflows OK, 0 layout problems, 0 page errors, 0 external requests |
@@ -134,8 +134,8 @@ gateways use `/api/gateway/v1/*` with tokens.
    behind a local proxy, HSTS when `A1STUDIO_SECURE_COOKIE=1`.
 
 7. Optional Google-only sign-in for one address (`google.py`,
-   `run.py --set-google` / `--disable-google`). Tested with Google replaced; not
-   yet tried with real OAuth keys. The allowed address stays in the local
+   `run.py --set-google` / `--disable-google`). Tested with Google replaced, and
+   the owner signed in with real keys. The allowed address stays in the local
    database: never commit it.
 
 8. Dashboard 3D view can play back a sliced file (`lib/playback.ts`,

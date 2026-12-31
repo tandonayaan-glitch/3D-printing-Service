@@ -1,0 +1,99 @@
+# Catching up: what changed, and how to continue
+
+Written 2027-01-01. Read this, then [info.md](info.md). If they disagree with the
+code, the code wins.
+
+## Prompt for a new chat
+
+Copy everything in the box:
+
+```
+Continue my A1 Studio project (repo tandonayaan-glitch/3D-printing-Service).
+The latest work is on the branch claude/vibrant-wozniak-ln6gwo, not main, so
+switch to that branch first. Then read CHANGES.md and info.md, inspect the code
+and run the tests before changing anything. The code wins if the notes disagree.
+
+My real printer is not connected yet: do not heat, move or print on it without
+my permission. Do not touch my other projects (especially gocricket). The repo
+is public: never commit passwords, keys, email addresses or the data/ folder.
+```
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Code | branch `claude/vibrant-wozniak-ln6gwo` (`main` is far behind; not merged) |
+| Folder on the Windows PC used | `Downloads\3Dprinting` |
+| App | http://localhost:8000 (that computer only) |
+| Public demo, made-up data | https://tandonayaan-glitch.github.io/3D-printing-Service/ (branch `gh-pages`) |
+| Sign-in | Google only, one approved address, set up on that PC with `run.py --set-google` |
+| Google Cloud project for the keys | `A1 Studio Login` (leave every other project alone) |
+
+The account, keys, library and history are in `data/`, which is **not** in Git.
+A fresh clone starts empty: create an account, or run `--set-google` again.
+
+## What changed
+
+**Fixes**
+- Deleting library files failed on Windows (stored files are read-only).
+- The fake FTPS server used by one test looped on Windows.
+- A hidden file picker stretched Colour Studio into blank scrolling.
+- The demo build script failed on Windows.
+
+**Sign-in and security**
+- Optional Google-only sign-in for one address, with a new sign-in screen.
+- Every sign-in attempt is listed with its IP address (Settings > Account).
+- Signed-in devices can be seen and signed out.
+- Sign-in limit across all addresses; setup token required behind a local proxy.
+
+**Printer features**
+- 3D view plays back a sliced file, with progress bar and speed. Display only.
+- Motion page: drag-to-move diagram, Home button, followed position, all readings.
+- Auto refill is switched on before AMS prints started by A1 Studio.
+- Failed uploads are tried 3 times; pauses and faults show fix-it steps.
+- Maintenance reminders by print count (plate wash every 10 prints).
+- Visible Upload button next to drag and drop.
+
+## Honest limits
+
+- Nothing has been tried on a real A1.
+- The position is worked out from what A1 Studio sends, never measured.
+- Home moves all axes, then goes to X128 Y128 Z100. The plate must be empty.
+- A queue cannot run unattended: a person has to clear the plate after each copy.
+- Fix-it steps and most maintenance intervals are general advice, not Bambu's.
+
+## Run and test (Windows)
+
+Python 3.12 is installed but may not be on PATH; after installing, use the
+project's own copy.
+
+```powershell
+python install.py --dev
+```
+
+```powershell
+.\.venv\Scripts\python.exe run.py
+```
+
+```powershell
+cd backend; ..\.venv\Scripts\python.exe -m pytest
+```
+
+```powershell
+cd frontend; npm run check
+```
+
+Last results: 207 backend tests passed and 2 skipped (ESP32, needs a C
+compiler); 17 frontend tests passed. `tools/e2e.sh` was not run on Windows.
+
+The demo does not update itself: run `python frontend/demo/build.py`, then put
+`frontend/demo/dist/a1-studio-demo.html` on `gh-pages` as `index.html`.
+
+## Still open
+
+- Put the work on `main` (asked, not answered).
+- Rename the repository to `a1-studio` for a shorter demo address (asked for;
+  not done; the old demo link would stop working).
+- Public address for the real app: needs a personal, always-on computer at home.
+  The work laptop's web filter blocks Tailscale; do not work around it.
+- Run [HARDWARE_TESTING.md](HARDWARE_TESTING.md) on the real printer.
