@@ -27,7 +27,7 @@ is public: never commit passwords, keys, email addresses or the data/ folder.
   private virtual printer).
 - Analytics: average and longest print, weekdays, recent problems.
 - `needed/needed.md` lists what to buy and install.
-- The public `gh-pages` demo was **not** updated.
+- The public `gh-pages` demo was updated with these.
 
 ## Where things are
 
