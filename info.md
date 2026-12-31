@@ -161,7 +161,7 @@ gateways use `/api/gateway/v1/*` with tokens.
 11. Motion page: drag-to-move diagram (`DragPrinter.tsx`, one bounded jog per
     drag, same interlocks; tried on the simulator only) and a panel of every
     reading. Settings > Account lists signed-in devices and can sign out others.
-    The public demo has not been rebuilt with these.
+    The public demo was rebuilt with these.
 - Owner asked for a shorter demo address: rename the repository to `a1-studio`
   (needs the owner signed in to GitHub). Not done yet.
 
