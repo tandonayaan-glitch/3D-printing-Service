@@ -70,7 +70,7 @@ function get(path: string): unknown {
     '/motion/history': () => ({ busy_seconds: 0, items: history, position: { x: 128, y: 128, z: 100 } }),
     '/nozzles': () => ({ reported: { diameter: 0.4, material: 'stainless_steel' }, items: [{ id: 1, diameter: 0.4, material: 'stainless_steel', label: 'Stock', installed_at: now() - 4e6, active: 1, print_seconds: 410000, filament_g: 1850, notes: '' }] }),
     '/spools': () => [{ id: 1, name: 'PLA Green', material: 'PLA', color: '#2ba84a', total_g: 1000, used_g: 420, cost: null, active: 1, notes: '' }],
-    '/maintenance': () => ({ print_hours: 114, items: [{ id: 1, task: 'Clean build plate', interval_hours: 25, interval_days: 14, hours_since: 31, days_since: 9, due: true }, { id: 2, task: 'Lubricate Z lead screws', interval_hours: 300, interval_days: 90, hours_since: 114, days_since: 40, due: false }] }),
+    '/maintenance': () => ({ print_hours: 114, items: [{ id: 1, task: 'Wash build plate with dish soap', interval_prints: 10, prints_since: 11, interval_hours: null, interval_days: 14, hours_since: 31, days_since: 9, notes: '', due: true }, { id: 2, task: 'Grease Z lead screws', interval_prints: null, prints_since: 48, interval_hours: 300, interval_days: 90, hours_since: 114, days_since: 40, notes: 'Bambu: every 3 months.', due: false }] }),
     '/analytics': () => ({ totals: { total: 48, success: 44, failed: 3, cancelled: 1, unknown: 0, hours: 114.5, grams: 1850, success_rate: 93.6 },
       weekly: [['W49', 18], ['W50', 31], ['W51', 26], ['W52', 39]].map(([period, hours]) => ({ period, hours, success: 11, failed: 1 })),
       monthly: [['2026-10', 36], ['2026-11', 51], ['2026-12', 67]].map(([period, hours]) => ({ period, hours, success: 15, failed: 1 })),

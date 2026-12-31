@@ -43,7 +43,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 206 passed, 2 ESP32 skipped |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 207 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -177,6 +177,10 @@ gateways use `/api/gateway/v1/*` with tokens.
     centre), jogs, absolute moves and the last moves of a finished studio print;
     forgotten on anything else. Never measured; unverified on a real A1. No
     ESP32 is used for it.
+
+15. Maintenance reminders can count real prints: plate wash every 10, nozzle
+    check every 30. Lead screws every 90 days is Bambu's figure; the rest are
+    our estimates.
 
 ## Owner preferences and decisions
 

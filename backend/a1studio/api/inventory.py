@@ -35,6 +35,7 @@ class Task(Body):
     task: str
     interval_hours: float | None = None
     interval_days: float | None = None
+    interval_prints: int | None = None
     notes: str = ""
 
 
@@ -153,7 +154,8 @@ def maintenance(request: Request):
 def add_task(body: Task, request: Request):
     s = services(request)
     return {"id": s.db.insert("maintenance", **body.model_dump(), last_done_at=time.time(),
-                              last_done_hours=s.monitor.print_hours())}
+                              last_done_hours=s.monitor.print_hours(),
+                              last_done_prints=s.monitor.print_count())}
 
 
 @router.post("/maintenance/{row_id}/done")
@@ -161,7 +163,7 @@ def task_done(row_id: int, request: Request):
     _exists(request, "maintenance", row_id)
     s = services(request)
     s.db.update("maintenance", row_id, last_done_at=time.time(),
-                last_done_hours=s.monitor.print_hours())
+                last_done_hours=s.monitor.print_hours(), last_done_prints=s.monitor.print_count())
     s.db.event("maintenance", "info", "Maintenance task completed")
     return {"ok": True}
 

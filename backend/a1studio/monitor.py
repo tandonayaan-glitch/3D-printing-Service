@@ -213,17 +213,27 @@ class Monitor:
         )
         return row["s"] / 3600
 
+    def print_count(self) -> int:
+        """Real prints that actually ran, however they ended."""
+        row = self.db.row(
+            "SELECT COUNT(*) AS n FROM prints WHERE simulated=0 AND ended_at IS NOT NULL AND duration_s>0"
+        )
+        return row["n"]
+
     def maintenance(self) -> list[dict]:
-        hours, now = self.print_hours(), time.time()
+        hours, prints, now = self.print_hours(), self.print_count(), time.time()
         items = self.db.all("SELECT * FROM maintenance ORDER BY task")
         for item in items:
             since_hours = hours - item["last_done_hours"]
             since_days = (now - item["last_done_at"]) / 86400 if item["last_done_at"] else None
+            since_prints = prints - item["last_done_prints"]
+            item["prints_since"] = since_prints
             item["hours_since"] = round(since_hours, 1)
             item["days_since"] = round(since_days, 1) if since_days is not None else None
             item["due"] = bool(
                 (item["interval_hours"] and since_hours >= item["interval_hours"])
                 or (item["interval_days"] and since_days is not None and since_days >= item["interval_days"])
+                or (item["interval_prints"] and since_prints >= item["interval_prints"])
             )
         return items
 
@@ -239,11 +249,16 @@ def seed_maintenance(db: Database) -> None:
     if db.get_setting("maintenance_seeded"):
         return
     now = time.time()
-    # Editable starting points, not official Bambu intervals.
-    for task, hours, days in (
-        ("Clean build plate", 25, 14), ("Lubricate Z lead screws", 300, 90),
-        ("Clean and lubricate X/Y rails and pulleys", 200, 60), ("Check belt tension", 300, 90),
-        ("Inspect nozzle and silicone sock", 100, 30), ("Clean extruder gears", 300, 180),
+    # Editable starting points. Only the 3-month lead screw interval is Bambu's.
+    for task, prints, hours, days, notes in (
+        ("Wash build plate with dish soap", 10, None, 14,
+         "Warm water and dish soap on a cool plate. Sooner if prints stop sticking."),
+        ("Grease Z lead screws", None, 300, 90, "Bambu: every 3 months."),
+        ("Clean and oil X and Y rails", None, 200, 60, "Never put grease on the X rail."),
+        ("Check belt tension", None, 300, 90, "Run vibration calibration; act on the printer's warning."),
+        ("Inspect nozzle and silicone sock", 30, 100, 30, ""),
+        ("Clean extruder gears", None, 300, 180, ""),
     ):
-        db.insert("maintenance", task=task, interval_hours=hours, interval_days=days, last_done_at=now)
+        db.insert("maintenance", task=task, interval_prints=prints, interval_hours=hours,
+                  interval_days=days, notes=notes, last_done_at=now)
     db.set_setting("maintenance_seeded", True)

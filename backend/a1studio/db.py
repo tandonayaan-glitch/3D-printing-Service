@@ -129,6 +129,12 @@ MIGRATIONS: list[str] = [
         method TEXT NOT NULL, success INTEGER NOT NULL, agent TEXT NOT NULL
     );
     """,
+    """
+    ALTER TABLE maintenance ADD COLUMN interval_prints INTEGER;
+    ALTER TABLE maintenance ADD COLUMN last_done_prints INTEGER NOT NULL DEFAULT 0;
+    UPDATE maintenance SET task='Wash build plate with dish soap', interval_prints=10, interval_hours=NULL
+        WHERE task='Clean build plate';
+    """,
 ]
 
 
