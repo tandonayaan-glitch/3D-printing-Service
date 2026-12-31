@@ -55,6 +55,8 @@ class QueuePatch(Body):
     copies: int | None = None
     priority: int | None = None
     held: bool | None = None
+    auto_next: bool | None = None
+    confirm: bool = False
 
 
 class Order(Body):
@@ -184,7 +186,7 @@ def queue_add(body: QueueAdd, request: Request):
 
 @router.patch("/queue/{item_id}")
 def queue_patch(item_id: int, body: QueuePatch, request: Request):
-    services(request).jobs.update(item_id, body.model_dump(include=body.model_fields_set))
+    services(request).jobs.update(item_id, body.model_dump(include=body.model_fields_set | {"confirm"}))
     return {"ok": True}
 
 

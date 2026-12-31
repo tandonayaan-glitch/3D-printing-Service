@@ -47,6 +47,14 @@ is public: never commit passwords, keys, email addresses or the data/ folder.
   there. "Start the next print" is one tap after looking; it is not automatic.
 - Queue rows lined up.
 
+## Start next automatically
+
+A queue item can be ticked "Start the next one straight away" for files whose own
+G-code pushes the part off (the owner has used such G-code with FlowQ). After that
+item's copy succeeds, the plate is marked clear without a person looking. Ticking
+asks for confirmation; failures and interrupted prints still stop for a person.
+The first copy still needs the plate confirmed. Not tried on a real A1 from here.
+
 ## Where things are
 
 | What | Where |

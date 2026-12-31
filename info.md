@@ -100,6 +100,8 @@ gateways use `/api/gateway/v1/*` with tokens.
 ## Safety invariants (do not weaken)
 
 1. A print starts only with a confirmed-clear plate; sending consumes it.
+   Exception the owner asked for (2027-01-01): a queue item ticked `auto_next`
+   marks the plate clear after its own copy succeeds, without interruption.
 2. A restart or reconnect clears plate confirmation. A restart or any change of
    connection pauses the queue. Confirming the plate needs a live connection.
 3. The print record is written before the command is sent; nothing is resent.

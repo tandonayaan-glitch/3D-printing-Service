@@ -10,7 +10,7 @@ import type { Queue as Data, QueueItem } from '../lib/types';
 const TONE: Record<string, Tone> = { active: 'good', pending: 'neutral', held: 'warning', done: 'accent' };
 const STEPS = [
   ['Add', 'Choose copies or repeat forever, from Upload or Library.'], ['Resume', 'The queue starts paused. Resume it to run.'],
-  ['Clear the plate', 'After each print remove the part and confirm. That starts the next copy.'], ['If something fails', 'A failed, stopped or unclear print pauses the queue.'],
+  ['Clear the plate', 'Remove the part and confirm, or tick the box on a file whose own G-code removes it.'], ['If something fails', 'A failed, stopped or unclear print pauses the queue.'],
 ];
 
 export default function Queue() {
@@ -35,7 +35,7 @@ export default function Queue() {
   const title = data?.paused ? 'Queue paused' : data?.active ? 'Queue printing' : live.plate_clear ? 'Queue running' : 'Queue waiting for plate clearance';
 
   return (
-    <Page title="Print Queue" description="Higher priority prints first. The A1 cannot remove parts itself, so every copy waits for you."
+    <Page title="Print Queue" description="Higher priority prints first. Each copy waits for you to clear the plate, unless you tick that its file does it."
       actions={data && (data.paused
         ? <button className="btn-primary" onClick={() => run('/queue/resume')}><Play size={14} aria-hidden />Resume queue</button>
         : <button className="btn" onClick={() => run('/queue/pause')}><Pause size={14} aria-hidden />Pause queue</button>)}>
@@ -81,6 +81,10 @@ export default function Queue() {
                   {!!item.simulated !== !!live.status?.simulated && (
                     <div className="mt-0.5 text-xs text-warning">{item.simulated ? 'Queued in the simulator, so it will not print here' : 'Real job, so the simulator skips it'}</div>
                   )}
+                  <label className="mt-1.5 flex items-center gap-2 text-xs">
+                    <input type="checkbox" checked={!!item.options?.auto_next} onChange={(e) => run(`/queue/${item.id}`, { auto_next: e.target.checked }, 'PATCH')} />
+                    <span>Start the next one straight away <span className="text-muted">(this file clears the bed itself)</span></span>
+                  </label>
                   {item.copies !== null && <div className="mt-2 max-w-sm"><Progress label="Copies done" percent={(100 * item.completed) / item.copies} /></div>}
                 </div>
                 {/* Fixed widths keep every row's controls in the same columns. */}
