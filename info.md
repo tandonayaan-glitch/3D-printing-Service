@@ -47,7 +47,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` (Linux, with `CJSON_DIR`) | 239 passed |
+| `pytest` (Linux, with `CJSON_DIR`) | 243 passed |
 | `npm test` (vitest) | 19 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -193,7 +193,9 @@ gateways use `/api/gateway/v1/*` with tokens.
 
 17. Motion drawing in perspective with full-travel jogs. Bed clearing
     (`eject.py`): the owner was told the damage risk (2027-01-01) and chose
-    "test first". Keep the locks. It is not chained into the queue.
+    "test first". Keep the locks. It is not chained into the queue: the app
+    cannot see whether the part came off. Owner asked for it to start the next
+    print; told that needs their explicit acceptance of printing into a stuck part.
 
 ## Owner preferences and decisions
 

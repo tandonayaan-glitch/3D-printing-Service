@@ -22,8 +22,20 @@ def test_every_line_is_inside_the_printer_and_allowed(height, style):
             if line.startswith("G1"):
                 for word in line.split()[1:]:
                     if word[0] in "XYZ":
-                        assert 0 < float(word[1:]) <= 256
+                        assert 0 <= float(word[1:]) <= 256
     assert job["clear_z"] > height > job["push_z"] or height <= 1
+
+
+def test_tall_clear_parks_the_toolhead_and_hits_near_the_top_with_the_rail():
+    job = eject.plan(200, "tall")
+    assert (job["hit"], job["push_z"]) == (180, 155)  # the rail is 25 mm above the nozzle
+    [block] = job["blocks"]
+    lines = [line for line in block.splitlines() if line.startswith("G1")]
+    assert lines == ["G1 Z215 F600", "G1 X0 Y256 F4000", "G1 Z155 F600", "G1 Y0 F1200", "G1 Z215 F600"]
+    assert eject.plan(200, "tall", hit=150)["push_z"] == 125
+    for bad in (20, 199, 260):
+        with pytest.raises(Refused, match="between"):
+            eject.plan(200, "tall", hit=bad)
 
 
 def test_dry_run_never_goes_below_the_top_of_the_part():
@@ -96,3 +108,33 @@ def test_nothing_is_sent_while_another_move_is_running(services, sim):
     with pytest.raises(Refused, match="still running"):
         services.control.eject(12, "short", confirm=True)
     assert len(moves(sim)) == count
+
+
+def test_the_last_successful_print_gives_the_height(authed, services, sim, add_file):
+    assert authed.get("/api/motion/eject").json()["last_print"] is None
+    record = add_file("vase.gcode.3mf")
+    row = dict(file_id=record["id"], plate=1, name="vase", source="studio", simulated=1, started_at=1.0)
+    services.db.insert("prints", state="success", **row)
+    assert authed.get("/api/motion/eject").json()["last_print"] ["height"] == 24.0
+    services.db.insert("prints", state="failed", **{**row, "started_at": 2.0})
+    assert authed.get("/api/motion/eject").json()["last_print"] is None
+
+
+def test_short_clear_goes_to_where_the_part_is():
+    centre = {"x_from": 118, "x_to": 138, "y_from": 110, "y_to": 146}
+    job = eject.plan(10, "short", area=centre)
+    assert job["lanes"] == [128]
+    assert "G1 X128 Y250" in job["blocks"][0] and "G1 Y0 " in job["blocks"][0]
+    assert eject.plan(10, "short", area={**centre, "x_from": 20, "x_to": 120})["lanes"] == [36.7, 70, 103.3]
+    with pytest.raises(Refused, match="back edge"):
+        eject.plan(10, "short", area={**centre, "y_to": 250})
+    with pytest.raises(Refused, match="rail only reaches"):
+        eject.plan(100, "tall", area={**centre, "y_to": 40})
+
+
+def test_the_part_position_is_read_from_the_sliced_file(tmp_path):
+    from a1studio import sample, toolpath
+    target = tmp_path / sample.NAME
+    sample.write(target)
+    area = toolpath.bounds(target, "Metadata/plate_1.gcode")
+    assert 60 < area["x_from"] < 128 < area["x_to"] < 200

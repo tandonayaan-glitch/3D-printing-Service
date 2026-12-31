@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 
 from .. import gcode_safety
+from .. import toolpath
 from ..discovery import discover
 from ..errors import Refused
 from ..sync import sync_from_printer
@@ -69,6 +70,8 @@ class Eject(Confirmable):
     height: float
     style: str
     dry_run: bool = False
+    hit: float | None = None
+    use_position: bool = False
 
 
 class EjectAllow(Confirmable):
@@ -355,7 +358,24 @@ def cooldown(body: Confirmable, request: Request):
 
 @router.get("/motion/eject")
 def eject_status(request: Request):
-    return services(request).control.eject_status()
+    s = services(request)
+    return {**s.control.eject_status(), "last_print": _last_print_height(s)}
+
+
+def _last_print_height(s) -> dict | None:
+    """The height of what is probably on the bed: the latest print, if it succeeded."""
+    row = s.db.one("SELECT file_id, plate, name, state FROM prints WHERE simulated=? ORDER BY started_at DESC LIMIT 1",
+                   (int(s.manager.is_simulated),))
+    if not row or row["state"] != "success" or not row["file_id"]:
+        return None
+    try:
+        record = s.library.get(row["file_id"])
+        plate = s.library.plate(record, row["plate"] or 1)
+        height = plate.get("max_z")
+        area = toolpath.bounds(s.library.path_of(record), plate["gcode"])
+    except (KeyError, OSError, Refused):
+        return None
+    return {"name": row["name"], "height": height, "area": area} if height else None
 
 
 @router.put("/motion/eject")
@@ -368,7 +388,13 @@ def eject_allow(body: EjectAllow, request: Request):
 
 @router.post("/motion/eject")
 def eject_bed(body: Eject, request: Request):
-    return _run(request, body, lambda c: c.eject(body.height, body.style, body.dry_run, body.confirm))
+    area = None
+    if body.use_position:
+        last = _last_print_height(services(request))
+        area = last and last["area"]
+        if not area:
+            raise Refused("The position of the last print is not known")
+    return _run(request, body, lambda c: c.eject(body.height, body.style, body.dry_run, body.confirm, body.hit, area))
 
 
 @router.post("/motion/park")

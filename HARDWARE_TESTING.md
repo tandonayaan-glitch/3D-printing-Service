@@ -82,6 +82,8 @@ Add `--lan` only if another device (or a gateway) must reach it.
 - [ ] After a print, with the printer still homed: Clear bed → **Dry run**. Hand
       on the power switch. The toolhead must stay above the part everywhere
 - [ ] Try a small, low test part first, bed below 30 °C, something soft below the front
+- [ ] Before Tall clear: confirm on your machine that the X rail is about 25 mm
+      above the nozzle tip and 56 mm behind it (Bambu's profile figures)
 - [ ] Do not tick "Allow" or use Tall clear until the short one has behaved several times
 
 ## 7. Printing
