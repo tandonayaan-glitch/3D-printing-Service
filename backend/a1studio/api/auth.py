@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import ipaddress
 import secrets
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+
+from ..google import PENDING_SECONDS, SignInRefused
 
 from .deps import COOKIE, Body, require_auth, services
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+OAUTH_COOKIE = "a1s_oauth"
+OAUTH_PATH = "/api/auth/google"
 
 
 class Credentials(Body):
@@ -35,11 +41,16 @@ def _is_loopback(request: Request) -> bool:
         return False
 
 
+def _password_only(request: Request) -> None:
+    if services(request).google.config():
+        raise HTTPException(403, "Sign in with Google; passwords are switched off")
+
+
 def _set_cookie(request: Request, response: Response, token: str) -> None:
     s = services(request)
     response.set_cookie(
         COOKIE, token, max_age=int(s.auth.session_seconds), httponly=True,
-        samesite="strict", secure=s.settings.secure_cookie, path="/",
+        samesite="strict", secure=s.https(), path="/",
     )
 
 
@@ -47,12 +58,19 @@ def _set_cookie(request: Request, response: Response, token: str) -> None:
 def state(request: Request):
     s = services(request)
     session = s.auth.get_session(request.cookies.get(COOKIE), touch=False)
-    configured = s.auth.is_configured()
-    user = s.db.one("SELECT username FROM users") if session else None
+    google = s.google.config()
+    configured = bool(google) or s.auth.is_configured()
+    username = None
+    if session and google:
+        username = google["email"]
+    elif session:
+        user = s.db.one("SELECT username FROM users")
+        username = user["username"] if user else None
     return {
+        "google": bool(google),
         "configured": configured,
         "authenticated": bool(session),
-        "username": user["username"] if user else None,
+        "username": username,
         "csrf": session["csrf"] if session else None,
         "needs_setup_token": not configured and not _is_loopback(request),
     }
@@ -61,6 +79,7 @@ def state(request: Request):
 @router.post("/setup")
 def setup(body: Credentials, request: Request, response: Response):
     s = services(request)
+    _password_only(request)
     if s.auth.is_configured():
         raise HTTPException(409, "An administrator already exists")
     if not _is_loopback(request) and not secrets.compare_digest(
@@ -78,6 +97,7 @@ def setup(body: Credentials, request: Request, response: Response):
 @router.post("/login")
 def login(body: Credentials, request: Request, response: Response):
     s = services(request)
+    _password_only(request)
     key = _client(request)
     wait = s.auth.retry_after(key)
     if wait > 0:
@@ -93,6 +113,41 @@ def login(body: Credentials, request: Request, response: Response):
     return {"csrf": csrf}
 
 
+@router.get("/google/start")
+def google_start(request: Request):
+    s = services(request)
+    config = s.google.config()
+    if not config:
+        raise HTTPException(404, "Google sign-in is off")
+    address = urlsplit(config["url"]).netloc
+    if request.headers.get("host", "").lower() != address:
+        # Google returns to the configured address, so the cookie must be set there.
+        return RedirectResponse(f"{config['url']}{OAUTH_PATH}/start", 303)
+    url, state_value = s.google.start()
+    response = RedirectResponse(url, 303)
+    # Lax: Google's redirect back is a cross-site navigation.
+    response.set_cookie(OAUTH_COOKIE, state_value, max_age=PENDING_SECONDS, httponly=True,
+                        samesite="lax", secure=s.https(), path=OAUTH_PATH)
+    return response
+
+
+@router.get("/google/callback")
+def google_callback(request: Request, state: str = "", code: str = ""):
+    s = services(request)
+    try:
+        email = s.google.finish(state, request.cookies.get(OAUTH_COOKIE), code)
+    except SignInRefused as exc:
+        s.db.event("auth", "warning", f"Google sign-in refused: {exc}")
+        response = RedirectResponse("/?signin=refused", 303)
+    else:
+        response = RedirectResponse("/", 303)
+        token, _ = s.auth.create_session()
+        _set_cookie(request, response, token)
+        s.db.event("auth", "info", f"Signed in with Google as {email}")
+    response.delete_cookie(OAUTH_COOKIE, path=OAUTH_PATH)
+    return response
+
+
 @router.post("/logout")
 def logout(request: Request, response: Response, _=Depends(require_auth)):
     services(request).auth.end_session(request.cookies.get(COOKIE))
@@ -103,6 +158,7 @@ def logout(request: Request, response: Response, _=Depends(require_auth)):
 @router.post("/password")
 def password(body: PasswordChange, request: Request, response: Response, _=Depends(require_auth)):
     s = services(request)
+    _password_only(request)
     key = _client(request)
     if s.auth.retry_after(key) > 0:
         raise HTTPException(429, "Too many attempts; try again later")

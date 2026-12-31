@@ -109,6 +109,7 @@ function Storage() {
 
 function Account() {
   const { toast } = useStore();
+  const google = useData<{ google?: boolean }>('/auth/state').data?.google;
   const [form, setForm] = useState({ current_password: '', new_password: '' });
   const [permission, setPermission] = useState('Notification' in window ? Notification.permission : 'unsupported');
   const change = async (event: FormEvent) => {
@@ -121,11 +122,11 @@ function Account() {
   };
   return (
     <Card title="Account and appearance">
-      <form onSubmit={change} className="mb-4 flex flex-wrap items-end gap-2 text-sm">
+      {google ? <p className="mb-4 text-sm text-muted">You sign in with Google. It is managed on the computer running A1 Studio.</p> : <form onSubmit={change} className="mb-4 flex flex-wrap items-end gap-2 text-sm">
         <label>Current password<input className="field block" type="password" autoComplete="current-password" required value={form.current_password} onChange={(e) => setForm({ ...form, current_password: e.target.value })} /></label>
         <label>New password<input className="field block" type="password" autoComplete="new-password" required minLength={10} value={form.new_password} onChange={(e) => setForm({ ...form, new_password: e.target.value })} /></label>
         <button className="btn">Change password</button>
-      </form>
+      </form>}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button className="btn" onClick={toggleTheme}><SunMoon size={14} aria-hidden />Toggle light/dark</button>
         {permission === 'default' && <button className="btn" onClick={() => Notification.requestPermission().then(setPermission)}>Enable browser notifications</button>}

@@ -42,7 +42,7 @@ const ROUTES: [string, React.ComponentType][] = [
 
 interface AuthState {
   configured: boolean; authenticated: boolean; username: string | null;
-  csrf: string | null; needs_setup_token: boolean;
+  csrf: string | null; needs_setup_token: boolean; google?: boolean;
 }
 
 export default function App() {
@@ -98,6 +98,25 @@ function SignIn({ state, done }: { state: AuthState; done: () => void }) {
     } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
+  const footer = <p className="mt-4 text-center text-xs text-muted">LAN only. Never expose A1 Studio to the internet.</p>;
+  if (state.google) {
+    return (
+      <main className="grid min-h-screen place-items-center p-4">
+        <div className="page-enter w-full max-w-[340px]">
+          <Brand />
+          <h1 className="mt-6 text-center text-xl font-semibold tracking-tight">Sign in</h1>
+          <p className="mt-1 text-center text-[13px] text-muted">Only the approved Google account can get in.</p>
+          <div className="card mt-5 space-y-3 !p-5">
+            {new URLSearchParams(window.location.search).get('signin') === 'refused' && (
+              <p className="text-[13px] text-critical" role="alert">That sign-in was not accepted. Use the approved account and try again.</p>
+            )}
+            <a className="btn-primary !h-9 flex w-full items-center justify-center" href="/api/auth/google/start">Sign in with Google</a>
+          </div>
+          {footer}
+        </div>
+      </main>
+    );
+  }
   const input = (key: keyof typeof form, label: string, type = 'text', autoComplete = 'off') => (
     <label className="block">
       <span className="text-[13px] font-medium">{label}</span>
@@ -119,7 +138,7 @@ function SignIn({ state, done }: { state: AuthState; done: () => void }) {
           {error && <p className="text-[13px] text-critical" role="alert">{error}</p>}
           <button className="btn-primary !h-9 w-full" disabled={busy}>{setup ? 'Create account' : 'Sign in'}</button>
         </form>
-        <p className="mt-4 text-center text-xs text-muted">LAN only. Never expose A1 Studio to the internet.</p>
+        {footer}
       </div>
     </main>
   );

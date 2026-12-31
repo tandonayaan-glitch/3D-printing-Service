@@ -23,6 +23,10 @@ def main() -> None:
                         help="set a new administrator password from this computer")
     parser.add_argument("--set-account", action="store_true",
                         help="create or replace the administrator's username and password")
+    parser.add_argument("--set-google", action="store_true",
+                        help="allow only one Google account to sign in (switches passwords off)")
+    parser.add_argument("--disable-google", action="store_true",
+                        help="switch Google sign-in off and use the username and password again")
     parser.add_argument("--tls-cert", help="serve HTTPS with this certificate (PEM)")
     parser.add_argument("--tls-key", help="private key for --tls-cert")
     args = parser.parse_args()
@@ -53,6 +57,25 @@ def main() -> None:
             sys.exit(str(exc))
         services.close()
         print("Account saved. Other sessions were signed out.")
+        return
+
+    if args.set_google:
+        try:
+            redirect = services.google.save(
+                input("Google client ID: "), getpass.getpass("Google client secret (hidden): "),
+                input("The only email address allowed in: "),
+                input("Address you open A1 Studio at [http://localhost:8000]: ") or "http://localhost:8000",
+            )
+        except ValueError as exc:
+            sys.exit(str(exc))
+        services.close()
+        print(f"Google sign-in is on; passwords are off. Authorised redirect URI in Google: {redirect}")
+        return
+
+    if args.disable_google:
+        services.google.remove()
+        services.close()
+        print("Google sign-in is off. Sign in with the username and password.")
         return
 
     print(f"A1 Studio on http://{'<this computer>' if host == '0.0.0.0' else host}:{args.port}")

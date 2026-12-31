@@ -1,0 +1,70 @@
+"""Google-only sign-in. Google itself is replaced; nothing leaves this computer."""
+import time
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from a1studio.google import CALLBACK_PATH
+
+CLIENT = "123.apps.googleusercontent.com"
+ALLOWED = "owner@example.org"
+HOST = {"Host": "localhost:8000"}
+
+
+@pytest.fixture
+def google(services, monkeypatch):
+    services.google.save(CLIENT, "test-secret", ALLOWED, "http://localhost:8000")
+    claims = {"iss": "https://accounts.google.com", "aud": CLIENT, "email": ALLOWED,
+              "email_verified": True}
+    monkeypatch.setattr(services.google, "_exchange", lambda config, code, verifier: dict(claims))
+    return claims
+
+
+def sign_in(client, claims, **changes):
+    start = client.get("/api/auth/google/start", headers=HOST, follow_redirects=False)
+    query = parse_qs(urlsplit(start.headers["location"]).query)
+    assert query["redirect_uri"] == ["http://localhost:8000" + CALLBACK_PATH]
+    assert query["code_challenge_method"] == ["S256"]
+    claims.update({"nonce": query["nonce"][0], "exp": time.time() + 60, **changes})
+    return client.get(CALLBACK_PATH, params={"state": query["state"][0], "code": "c"},
+                      headers=HOST, follow_redirects=False)
+
+
+def test_the_allowed_account_gets_in(client, google):
+    assert sign_in(client, google).headers["location"] == "/"
+    state = client.get("/api/auth/state").json()
+    assert state["authenticated"] and state["username"] == ALLOWED and state["google"]
+    assert client.get("/api/printer/status").status_code == 200
+
+
+@pytest.mark.parametrize("changes", [
+    {"email": "someone@example.org"}, {"email_verified": False}, {"aud": "another-app"},
+    {"iss": "https://evil.example"}, {"nonce": "replayed"}, {"exp": 1},
+])
+def test_everyone_else_is_refused(client, google, changes):
+    assert sign_in(client, google, **changes).headers["location"] == "/?signin=refused"
+    assert client.get("/api/printer/status").status_code == 401
+
+
+def test_a_callback_from_another_browser_is_refused(client, google, services):
+    _, state = services.google.start()
+    r = client.get(CALLBACK_PATH, params={"state": state, "code": "c"}, follow_redirects=False)
+    assert r.headers["location"] == "/?signin=refused"
+
+
+def test_passwords_are_switched_off(authed, services):
+    services.google.save(CLIENT, "test-secret", ALLOWED, "http://localhost:8000")
+    assert authed.get("/api/printer/status").status_code == 401  # old sessions ended
+    body = {"username": "admin", "password": "correct-horse-battery"}
+    assert authed.post("/api/auth/login", json=body).status_code == 403
+    assert authed.post("/api/auth/setup", json=body).status_code == 403
+    services.google.remove()
+    assert authed.post("/api/auth/login", json=body).status_code == 200
+
+
+def test_a_domain_must_use_https(services):
+    with pytest.raises(ValueError):
+        services.google.save(CLIENT, "s", ALLOWED, "http://printer.example.org")
+    services.google.save(CLIENT, "s", ALLOWED, "https://printer.example.org")
+    assert services.https() and "printer.example.org" in services.allowed_hosts()
+    assert "test-secret" not in str(services.google.config())

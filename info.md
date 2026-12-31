@@ -43,7 +43,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 182 passed, 2 ESP32 skipped |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 192 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -132,6 +132,11 @@ gateways use `/api/gateway/v1/*` with tokens.
    read-only), fixed; the FTPS test stand-in looped on Windows, fixed in the test
    only. Added a sign-in limit across all addresses, setup-token requirement
    behind a local proxy, HSTS when `A1STUDIO_SECURE_COOKIE=1`.
+
+7. Optional Google-only sign-in for one address (`google.py`,
+   `run.py --set-google` / `--disable-google`). Tested with Google replaced; not
+   yet tried with real OAuth keys. The allowed address stays in the local
+   database: never commit it.
 
 ## Owner preferences and decisions
 

@@ -6,12 +6,14 @@ import re
 import secrets
 import socket
 import threading
+from urllib.parse import urlsplit
 
 from .config import Settings
 from .control import ControlService
 from .db import Database
 from .errors import Refused
 from .gatewayhub.registry import GatewayRegistry
+from .google import GoogleSignIn
 from .gatewayhub.sessions import GatewayCamera, GatewayLink, GatewayStorage, SessionHub
 from .jobs import JobService
 from .library import Library
@@ -51,7 +53,9 @@ class Services:
         self.db = Database(settings.data_dir / "a1studio.db")
         self.secrets = SecretBox(settings.data_dir)
         self.auth = AuthService(self.db, settings.session_hours, settings.idle_minutes)
-        self.setup_token = None if self.auth.is_configured() else secrets.token_urlsafe(9)
+        self.google = GoogleSignIn(self.db, self.secrets)
+        self.setup_token = (None if self.auth.is_configured() or self.google.config()
+                            else secrets.token_urlsafe(9))
         self.manager = PrinterManager()
         self.library = Library(self.db, settings.data_dir)
         self.control = ControlService(self.manager, self.db)
@@ -74,6 +78,16 @@ class Services:
         self.control.set_plate_clear(False)
         self.jobs.set_paused(True, "A1 Studio was restarted; review the printer, then resume")
         self.recovery.restarted()
+
+    # -- web address ---------------------------------------------------------
+    def allowed_hosts(self) -> str:
+        google = self.google.config()
+        public = urlsplit(google["url"]).hostname if google else ""
+        return f"{self.settings.allowed_hosts},{public}"
+
+    def https(self) -> bool:
+        google = self.google.config()
+        return self.settings.secure_cookie or bool(google and google["url"].startswith("https:"))
 
     # -- printer configuration ----------------------------------------------
     def printer_config(self) -> dict:

@@ -102,6 +102,20 @@ ESP32-S3 (telemetry and basic controls only; never run on a board):
 A self-contained demo of the interface with fake data:
 `cd frontend && python3 demo/build.py`, then open `demo/dist/a1-studio-demo.html`.
 
+## Sign in with Google only
+
+One Google account may sign in; passwords are switched off while this is on.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+   create an OAuth client of type **Web application**, with the authorised redirect
+   URI `http://localhost:8000/api/auth/google/callback` (or the same path on your
+   `https://` domain).
+2. On the computer running A1 Studio run `python run.py --set-google` and enter the
+   client ID, client secret, the allowed address and the address you open.
+
+`python run.py --disable-google` goes back to the username and password. Google
+does not accept plain-HTTP LAN addresses, so phones need an HTTPS domain.
+
 ## Reach it from anywhere
 
 Use a private network such as [Tailscale](https://tailscale.com/download) instead

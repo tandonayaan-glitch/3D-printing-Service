@@ -74,7 +74,8 @@ def test_remote_setup_needs_token(services):
 
 
 def test_every_api_route_requires_auth(client):
-    public = {"/api/auth/state", "/api/auth/setup", "/api/auth/login"}
+    public = {"/api/auth/state", "/api/auth/setup", "/api/auth/login",
+              "/api/auth/google/start", "/api/auth/google/callback"}
     checked = 0
     for route in client.app.openapi()["paths"].items():
         path, methods = route

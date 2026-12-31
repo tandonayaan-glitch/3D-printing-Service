@@ -103,7 +103,7 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
-        if not host_allowed(request.headers.get("host", ""), services.settings.allowed_hosts):
+        if not host_allowed(request.headers.get("host", ""), services.allowed_hosts()):
             return JSONResponse({"detail": "Host not allowed (see A1STUDIO_ALLOWED_HOSTS)"}, 421)
         origin = request.headers.get("origin")
         if origin and request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -137,7 +137,7 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("Content-Security-Policy", CSP)
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        if services.settings.secure_cookie:  # served over HTTPS
+        if services.https():
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         if request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
@@ -180,7 +180,7 @@ def create_app(services: Services, *, background: bool = True) -> FastAPI:
         headers = socket.headers
         origin = headers.get("origin")
         token = socket.cookies.get(COOKIE)
-        if (not host_allowed(headers.get("host", ""), services.settings.allowed_hosts)
+        if (not host_allowed(headers.get("host", ""), services.allowed_hosts())
                 or (origin and urlsplit(origin).netloc != headers.get("host"))
                 or not services.auth.get_session(token)):
             await socket.close(code=4401)
