@@ -46,7 +46,7 @@ export interface LibraryFile {
 export interface QueueItem {
   id: number; file_id: number; plate: number; file_name: string; copies: number | null;
   completed: number; failed: number; remaining: number | null; state: string; priority: number;
-  print_seconds: number | null; weight_g: number | null; has_thumbnail: boolean; simulated?: number;
+  print_seconds: number | null; weight_g: number | null; has_thumbnail: boolean; simulated?: number; options?: { auto_next?: boolean };
 }
 export interface Queue {
   paused: boolean; reason: string | null; plate_clear: boolean; items: QueueItem[];

@@ -97,6 +97,15 @@ class JobService:
             if item["state"] in ("active", "done"):
                 raise Refused("This item cannot be held right now")
             values["state"] = "held" if changes["held"] else "pending"
+        if changes.get("auto_next") is not None:
+            if changes["auto_next"] and not changes.get("confirm"):
+                raise NeedsConfirmation(
+                    "Start the next print without you checking the plate? Only tick this if this file's own "
+                    "G-code pushes the part off. A1 Studio cannot see the plate: if a part stays stuck, the "
+                    "next print runs into it and can damage the printer."
+                )
+            options = {**json.loads(item["options"]), "auto_next": changes["auto_next"]}
+            values["options"] = json.dumps(options)
         if values:
             self.db.update("queue", item_id, **values)
 
@@ -340,8 +349,21 @@ class JobService:
             if not self.paused:
                 self.set_paused(True, f"Last print {outcome}. Take everything off the plate, check the "
                                       "nozzle is clean, then confirm the plate and resume")
-        if not self.paused and self.next_item():
+        if self._clears_itself(item, record) and not self.paused:
+            self.control.set_plate_clear(True)
+            if self.next_item():
+                self.monitor.notify("queue", "info", "This file clears the bed: starting the next copy unchecked")
+        elif not self.paused and self.next_item():
             self.monitor.notify("queue", "warning", "Queue is waiting: clear the build plate and confirm")
+
+    def _clears_itself(self, item: dict | None, record: dict) -> bool:
+        """The owner said this file removes its own part, and it ran to the end while watched."""
+        if not item or record["state"] != "success" or not self.manager.connected:
+            return False
+        if not json.loads(item["options"]).get("auto_next"):
+            return False
+        return not self.db.one(
+            "SELECT 1 FROM recovery_sessions WHERE print_id=? AND interrupted_at IS NOT NULL", (record["id"],))
 
     def _position_after(self, record: dict) -> None:
         """A finished file of ours leaves the head where its last moves put it."""
