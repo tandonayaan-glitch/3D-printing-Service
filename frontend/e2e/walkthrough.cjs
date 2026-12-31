@@ -116,6 +116,12 @@ const PAGES = [['/', 'Dashboard'], ['/live', 'Live view'], ['/ams', 'AMS lite'],
   await go('/live'); await page.getByText('Your sliced file, drawn to the reported layer').waitFor(); await page.waitForTimeout(2500); await shot('13-live'); ok('live view follows the job file');
   await button('Stop print').click(); await dialogYes(); await page.getByRole('button', { name: 'Stop print' }).waitFor({ state: 'detached' });
   await go('/settings'); await button('Find my printer').click(); await page.getByText('Nothing heard').waitFor({ timeout: 20000 }); ok('printer search reports when nothing answers');
+  await go('/movement'); await button('Home').click(); await dialogYes(); await page.getByText('X 128 mm · Y 128 mm · Z 100 mm').waitFor();
+  await page.waitForTimeout(1000); await shot('14-motion'); ok('motion diagram follows the position');
+  await page.getByText('Ready', { exact: true }).waitFor({ timeout: 70000 });
+  await button('Clear bed').click(); await page.getByRole('textbox', { name: 'Model height in millimetres' }).fill('12'); await shot('15-bed-clear');
+  await button('Dry run (touches nothing)').click(); await dialogYes(); await page.getByText('Dry run started').first().waitFor();
+  await button('Close').click(); ok('bed clear dry run on the simulator');
   await go('/colour'); await page.getByRole('tab', { name: 'AMS lite' }).click();
   await page.getByRole('button', { name: 'Set colour' }).first().click(); await button('Purple').click();
   await button('Save to printer').click(); await page.getByText('Saved to printer').waitFor(); ok('slot colour saved');

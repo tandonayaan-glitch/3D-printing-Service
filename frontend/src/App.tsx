@@ -1,6 +1,7 @@
 import { Bell, CircleStop, FlaskConical, Maximize, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, LogOut, LayoutDashboard, Library, Palette, SlidersHorizontal } from 'lucide-react';
 import { FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { BedClear } from './components/BedClear';
 import { Notice } from './components/Notice';
 import { SyncButton } from './components/SyncButton';
 import { Badge, Skeleton } from './components/ui';
@@ -297,6 +298,7 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
           <button className="btn-ghost btn-icon lg:!hidden" onClick={() => setDrawer(true)} aria-label="Open menu"><Menu size={18} /></button>
           <ConnectionStatus />
           <SyncButton />
+          {status?.configured && <BedClear />}
           {live.transfer && <Badge tone="accent">Uploading {Math.round((100 * live.transfer.sent) / Math.max(1, live.transfer.total))}%</Badge>}
           <Notice />
           <div className="ml-auto flex items-center gap-1">

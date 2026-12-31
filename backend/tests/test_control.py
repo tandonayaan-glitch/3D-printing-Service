@@ -79,7 +79,7 @@ def test_motion_bounds_and_busy(services, sim):
     with pytest.raises(Refused, match="still running"):
         c.jog("x", 1)
     c._busy_until = 0
-    for distance in (0, 0.01, 50.5, 1.234):
+    for distance in (0, 0.01, 256.5, 1.234):
         with pytest.raises(Refused):
             c.jog("x", distance)
     for target in ({"x": 257}, {"y": -1}, {"z": 0.1}):

@@ -123,6 +123,9 @@ class Services:
         self.db.set_setting("connection", None)
         config["access_code"] = self.secrets.encrypt(config["access_code"])
         self.db.set_setting("printer", config)
+        # A different printer has to earn bed clearing again.
+        self.db.set_setting("eject_allowed", False)
+        self.db.set_setting("eject_dry_run", False)
         self.connect()
 
     def use_simulator(self) -> None:

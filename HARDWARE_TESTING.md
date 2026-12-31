@@ -77,6 +77,13 @@ Add `--lan` only if another device (or a gateway) must reach it.
 - [ ] AMS lite page: Load then Unload one slot, watching the printer
 - [ ] "% left" on a tagged spool matches the printer screen
 
+**Bed clearing (only after everything above works)**
+
+- [ ] After a print, with the printer still homed: Clear bed → **Dry run**. Hand
+      on the power switch. The toolhead must stay above the part everywhere
+- [ ] Try a small, low test part first, bed below 30 °C, something soft below the front
+- [ ] Do not tick "Allow" or use Tall clear until the short one has behaved several times
+
 ## 7. Printing
 - [ ] Upload a small real Bambu Studio export; check thumbnail, time, weight, nozzle
 - [ ] Colour Studio → Print preview shows its toolpaths

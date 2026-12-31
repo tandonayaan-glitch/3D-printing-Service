@@ -65,6 +65,16 @@ class Jog(Confirmable):
     feed: int | None = None
 
 
+class Eject(Confirmable):
+    height: float
+    style: str
+    dry_run: bool = False
+
+
+class EjectAllow(Confirmable):
+    allowed: bool
+
+
 class Move(Confirmable):
     x: float | None = None
     y: float | None = None
@@ -341,6 +351,24 @@ def preheat(body: Preheat, request: Request):
 @router.post("/control/cooldown")
 def cooldown(body: Confirmable, request: Request):
     return _run(request, body, lambda c: c.cooldown())
+
+
+@router.get("/motion/eject")
+def eject_status(request: Request):
+    return services(request).control.eject_status()
+
+
+@router.put("/motion/eject")
+def eject_allow(body: EjectAllow, request: Request):
+    s = services(request)
+    result = s.control.allow_eject(body.allowed)
+    s.db.event("config", "warning", f"Bed clearing on the real printer {'allowed' if body.allowed else 'locked'}")
+    return result
+
+
+@router.post("/motion/eject")
+def eject_bed(body: Eject, request: Request):
+    return _run(request, body, lambda c: c.eject(body.height, body.style, body.dry_run, body.confirm))
 
 
 @router.post("/motion/park")

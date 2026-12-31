@@ -11,7 +11,7 @@ import time
 from collections import OrderedDict
 from typing import Callable
 
-from . import gcode_safety
+from . import eject, gcode_safety
 from .db import Database
 from .errors import NeedsConfirmation, Refused
 from .position import Position
@@ -19,7 +19,7 @@ from .printer import commands, model
 from .printer.filaments import MATERIALS
 from .printer.manager import CommandResult, PrinterManager
 
-JOG_MIN, JOG_MAX = 0.05, 50.0
+JOG_MIN, JOG_MAX = 0.05, max(model.BUILD_VOLUME.values())
 UNHOMED_JOG_MAX = 10.0
 FEED_LIMITS = {"x": (300, 12000, 3000), "y": (300, 12000, 3000), "z": (60, 900, 600)}
 MIN_EXTRUDE_TEMP = 170
@@ -284,6 +284,10 @@ class ControlService:
             warnings.append(
                 "The build plate has not been confirmed clear; this move could hit a printed part."
             )
+        start = self.position.get()[axis]
+        if homed and start is not None and not -0.01 <= start + distance <= model.BUILD_VOLUME[axis] + 0.01:
+            raise Refused(f"{axis.upper()} would leave the printer's travel: it is at {start:g} mm "
+                          f"of 0-{model.BUILD_VOLUME[axis]:g}")
         if warnings and not confirm:
             raise NeedsConfirmation(" ".join(warnings))
         seconds = abs(distance) / (feed / 60) + 0.4
@@ -433,6 +437,59 @@ class ControlService:
         if position not in PARK:
             raise Refused("Unknown position")
         return self.move_absolute(dict(PARK[position]), confirm=confirm)
+
+    # -- clearing the bed ------------------------------------------------------
+    def eject_status(self) -> dict:
+        return {"allowed": bool(self.db.get_setting("eject_allowed")),
+                "dry_run_done": bool(self.db.get_setting("eject_dry_run")),
+                "simulated": self.manager.is_simulated}
+
+    def allow_eject(self, allowed: bool) -> dict:
+        if allowed and not self.db.get_setting("eject_dry_run"):
+            raise Refused("Do a dry run on your printer first, and watch it")
+        self.db.set_setting("eject_allowed", allowed)
+        return self.eject_status()
+
+    def eject(self, height: float, style: str, dry_run: bool = False, confirm: bool = False) -> dict:
+        telemetry = self._telemetry()
+        self._require_idle(telemetry, "Clearing the bed")
+        job = eject.plan(height, style, dry_run)
+        # Homing here could crash into the part, so the printer must already know where it is.
+        homed = telemetry["homed"] or {}
+        if not all(homed.get(a) for a in "xyz"):
+            raise Refused("The printer is not homed. Do not home with a part on the bed: remove it by hand")
+        simulated = self.manager.is_simulated
+        if not dry_run:
+            if not simulated and not self.db.get_setting("eject_allowed"):
+                raise Refused("Bed clearing is locked: do a dry run, then allow it on your printer")
+            bed = telemetry["bed_temp"]
+            if bed is None or bed > eject.MAX_BED_TEMP:
+                now = "unknown" if bed is None else f"{bed:.0f} C"
+                raise Refused(f"Wait for the bed to cool to {eject.MAX_BED_TEMP:g} C (now {now}); a warm part stays stuck")
+        if not confirm:
+            raise NeedsConfirmation(
+                f"Dry run: move over the whole bed at Z {job['clear_z']:g} mm. Is the model really no taller than "
+                f"{height:g} mm?" if dry_run else
+                f"Push a {height:g} mm part off the bed at Z {job['push_z']:g} mm? Check: the height is right, "
+                "nothing is in the back 20 mm of the plate, there is room for the part to fall, and you are "
+                "watching with your hand near the power switch. It cannot be stopped from here.")
+        label = f"{'Dry run of ' if dry_run else ''}{style} bed clear for {height:g} mm"
+        # The first block takes the motion lock for the whole routine, so a move
+        # still running refuses it before anything at all is sent.
+        first, *rest = job["blocks"]
+        result = self._exclusive_motion(job["seconds"], label, commands.gcode(first))
+        for block in rest:
+            if result["status"] not in ("acked", "unconfirmed"):
+                break
+            result = self._send(label, commands.gcode(block))
+        self.position.set({"x": eject.LANES[-1], "y": eject.FRONT, "z": job["clear_z"]})
+        if dry_run:
+            if not simulated and result["status"] in ("acked", "unconfirmed"):
+                self.db.set_setting("eject_dry_run", True)
+        else:
+            # Never assume it worked: a person has to look before anything else prints.
+            self.set_plate_clear(False)
+        return result
 
     # -- AMS -----------------------------------------------------------------
     def _require_not_printing(self) -> dict:

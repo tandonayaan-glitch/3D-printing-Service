@@ -43,6 +43,9 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 
 - **AMS lite:** choose colours, load and unload each slot, spool left (tagged spools),
   auto refill and tag reading.
+- **Motion:** drag the toolhead, bed or gantry on a drawing of the printer.
+- **Clear bed (experimental):** push a finished part off with the toolhead.
+  Never tried on a real A1; locked on a real printer until you have watched a dry run.
 - **Live view:** camera beside a 3D view drawn from your sliced file.
 - **Find my printer:** fills in the address and serial number.
 - **What to buy or install:** [needed/needed.md](needed/needed.md).

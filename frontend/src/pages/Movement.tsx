@@ -9,7 +9,7 @@ import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 
 type Axis = 'x' | 'y' | 'z';
-const STEPS = [0.1, 0.5, 1, 5, 10, 25, 50];
+const STEPS = [0.1, 1, 5, 10, 25, 50, 100, 200];
 const parse = (text: string) => (text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text));
 
 export default function Movement() {
@@ -91,7 +91,7 @@ export default function Movement() {
           <p className="mt-2 text-xs text-muted">A move already sent cannot be cancelled. Hold-to-move jogging is deliberately not offered.</p>
         </Card>
         <div className="grid gap-4 md:grid-cols-2">
-          <Card title="Exact relative move" description="0.05 to 50 mm">
+          <Card title="Exact relative move" description="0.05 to 256 mm, inside the printer's travel">
             {(['x', 'y', 'z'] as Axis[]).map((a) => (
               <form key={a} className="mb-2 flex items-center gap-2" onSubmit={(e) => {
                 e.preventDefault();

@@ -54,6 +54,8 @@ const temps = () => Array.from({ length: 120 }, (_, i) => {
   return { ts: now() - (120 - i) * 15, nozzle: 24 + 196 * k + Math.sin(i) * 0.4, nozzle_target: 220, bed: 24 + 36 * Math.min(1, i / 40), bed_target: 60, fan: i > 40 ? 100 : 0 };
 });
 
+const at = { x: 128, y: 128, z: 100 };
+
 function get(path: string): unknown {
   const route = path.split('?')[0];
   if (route.endsWith('/toolpath')) return toolpath();
@@ -67,7 +69,8 @@ function get(path: string): unknown {
       remaining_seconds: 42600, remaining_grams: 234, has_unlimited: true, estimate_incomplete: false }),
     '/files': () => ({ files, folders: [] }), '/history': () => prints, '/temperatures': temps, '/presets': () => [],
     '/events': () => [{ id: 2, ts: now() - 900, kind: 'print', level: 'info', message: 'Sent Planter pot to the printer' }],
-    '/motion/history': () => ({ busy_seconds: 0, items: history, position: { x: 128, y: 128, z: 100 } }),
+    '/motion/history': () => ({ busy_seconds: 0, items: history, position: { ...at } }),
+    '/motion/eject': () => ({ allowed: false, dry_run_done: false, simulated: true }),
     '/nozzles': () => ({ reported: { diameter: 0.4, material: 'stainless_steel' }, items: [{ id: 1, diameter: 0.4, material: 'stainless_steel', label: 'Stock', installed_at: now() - 4e6, active: 1, print_seconds: 410000, filament_g: 1850, notes: '' }] }),
     '/spools': () => [{ id: 1, name: 'PLA Green', material: 'PLA', color: '#2ba84a', total_g: 1000, used_g: 420, cost: null, active: 1, notes: '' }],
     '/maintenance': () => ({ print_hours: 114, items: [{ id: 1, task: 'Wash build plate with dish soap', interval_prints: 10, prints_since: 11, interval_hours: null, interval_days: 14, hours_since: 31, days_since: 9, notes: '', due: true }, { id: 2, task: 'Grease Z lead screws', interval_prints: null, prints_since: 48, interval_hours: 300, interval_days: 90, hours_since: 114, days_since: 40, notes: 'Bambu: every 3 months.', due: false }] }),
@@ -109,9 +112,18 @@ function post(path: string, body: Record<string, unknown>): boolean {
     t.stage = t.gcode_state === 'PAUSE' ? 'Paused by user' : 'Printing';
   } else if (path === '/motion/jog' || path === '/motion/home') {
     if (t.busy) throw new Error('Jogging is disabled during a print. Press Stop print first.');
+    if (path.endsWith('jog')) {
+      const axis = String(body.axis) as 'x' | 'y' | 'z';
+      const to = at[axis] + Number(body.distance);
+      if (to < 0 || to > 256) throw new Error(`${axis.toUpperCase()} would leave the printer's travel`);
+      at[axis] = Math.round(to * 100) / 100;
+    }
     history.unshift({ id: history.length + 1, ts: now(), status: 'demo', action: path.endsWith('home') ? `Home ${body.axes || 'all'}` : `Jog ${String(body.axis).toUpperCase()} ${body.distance} mm` });
   } else if (path === '/motion/home-centre') {
     if (t.busy) throw new Error('Homing is disabled during a print. Press Stop print first.');
+    Object.assign(at, { x: 128, y: 128, z: 100 });
+  } else if (path === '/motion/eject') {
+    if (t.busy) throw new Error('A print is running. Stop it first.');
   } else if (path === '/plate/clear') plateClear = true;
   else if (path === '/queue/pause' || path === '/queue/resume') queuePaused = path.endsWith('pause');
   else return false;

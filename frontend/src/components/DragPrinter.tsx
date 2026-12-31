@@ -1,25 +1,36 @@
 import { House } from 'lucide-react';
 import { PointerEvent, useRef, useState } from 'react';
-import { dragDistance, type Axis } from '../lib/drag';
+import { dragDistance, project, SCALE, type Axis } from '../lib/drag';
 import { Card } from './ui';
 
 export type Position = Record<Axis, number | null>;
 
 const NAMES = { x: 'toolhead (X)', y: 'bed (Y)', z: 'gantry (Z)' };
-/** Where each part is drawn for a coordinate; unknown axes are drawn mid-travel. */
-const headAt = (x: number) => 210 + (x - 128) * 0.8;
-const bedAt = (y: number) => (y - 128) * 0.22;
-const railAt = (z: number) => 166 - z * 0.45;
+const BED_TOP = 20;       // height of the plate surface
+const POSTS = 160;        // depth of the frame, behind the nozzle
+const NOZZLE_DEPTH = 128; // the nozzle never moves front to back; the bed does
 
-const Metal = ({ id, from, to, across = false }: { id: string; from: string; to: string; across?: boolean }) => (
-  <linearGradient id={id} x1="0" y1="0" x2={across ? 0 : 1} y2={across ? 1 : 0}>
-    <stop offset="0" stopColor={from} /><stop offset="0.45" stopColor="#f4f5f7" /><stop offset="1" stopColor={to} />
-  </linearGradient>
-);
+const points = (...list: [number, number][]) => list.map((p) => p.join(',')).join(' ');
+
+/** A box in the drawing: front, top and right faces. */
+function Block({ x, d, h, w, deep, tall, faces }: { x: number; d: number; h: number; w: number; deep: number; tall: number; faces: [string, string, string] }) {
+  return (
+    <g>
+      <polygon points={points(project(x, d, h), project(x + w, d, h), project(x + w, d, h + tall), project(x, d, h + tall))} fill={faces[0]} />
+      <polygon points={points(project(x, d, h + tall), project(x + w, d, h + tall), project(x + w, d + deep, h + tall), project(x, d + deep, h + tall))} fill={faces[1]} />
+      <polygon points={points(project(x + w, d, h), project(x + w, d + deep, h), project(x + w, d + deep, h + tall), project(x + w, d, h + tall))} fill={faces[2]} />
+    </g>
+  );
+}
+
+const SILVER: [string, string, string] = ['#d5d8dd', '#eef0f3', '#a9aeb7'];
+const DARK: [string, string, string] = ['#4b4f57', '#666b74', '#35383f'];
+const smooth = { transition: 'transform .35s ease' };
 
 /**
- * A front view of the printer whose parts can be dragged. Letting go sends one
- * jog. Positions are followed by the server, not measured by the printer.
+ * The printer seen from the front and a little to one side, with parts that can
+ * be dragged. Letting go sends one jog. Positions are followed by the server,
+ * not measured by the printer.
  */
 export function DragPrinter({ disabled, move, home, position }: {
   disabled: boolean; move: (axis: Axis, distance: number) => Promise<boolean>; home: () => Promise<void>; position?: Position;
@@ -36,7 +47,7 @@ export function DragPrinter({ disabled, move, home, position }: {
       const p = point(e);
       setDrag({ axis, x: p.x, y: p.y, distance: 0 });
     },
-    className: disabled ? 'cursor-not-allowed' : axis === 'x' ? 'cursor-ew-resize' : 'cursor-ns-resize',
+    className: disabled ? 'cursor-not-allowed' : axis === 'x' ? 'cursor-ew-resize' : axis === 'z' ? 'cursor-ns-resize' : 'cursor-nesw-resize',
     'aria-label': `Drag the ${NAMES[axis]}`,
   });
   const release = async () => {
@@ -46,84 +57,110 @@ export function DragPrinter({ disabled, move, home, position }: {
     if (distance && !disabled) await move(axis, distance);
   };
 
-  const at = (axis: Axis, middle: number) => (position?.[axis] ?? middle) + (drag?.axis === axis ? drag.distance : 0);
-  const headX = headAt(at('x', 128));
-  const bedY = bedAt(at('y', 128));
-  const railY = railAt(at('z', 100));
+  const known = (axis: Axis) => position?.[axis] != null;
+  // Unknown axes are drawn mid-travel, faded.
+  const at = (axis: Axis) => (position?.[axis] ?? (axis === 'z' ? 100 : 128)) + (drag?.axis === axis ? drag.distance : 0);
+  const [x, y, z] = [at('x'), at('y'), at('z')];
+  const fade = (axis: Axis) => (known(axis) ? 1 : 0.65);
   const lit = (axis: Axis) => (drag?.axis === axis ? 'var(--accent)' : 'none');
-  const unsure = (axis: Axis) => (position?.[axis] === null || !position ? 0.6 : 1);
-  const read = (axis: Axis) => (position?.[axis] === null || !position ? 'unknown' : `${position[axis]} mm`);
+  const read = (axis: Axis) => (known(axis) ? `${position![axis]} mm` : 'unknown');
+
+  // Offsets from the drawing's rest position (x 0, bed at y 128, nozzle on the plate).
+  const headShift = x * SCALE.x;
+  const lift = -z * SCALE.z;
+  const forward = y - NOZZLE_DEPTH;
+  const bedShift = `translate(${-forward * SCALE.depthX}px, ${forward * SCALE.depthY}px)`;
+  const nozzle = project(0, NOZZLE_DEPTH, BED_TOP);
+  const rail = BED_TOP + 62; // underside of the X rail when the nozzle touches the plate
+  const bed = (bx: number, by: number) => project(bx, by, BED_TOP);
 
   return (
     <Card title="Drag to move" description="Drag the toolhead, the bed or the gantry, then let go."
       actions={<button className="btn-primary" disabled={disabled} onClick={() => void home()}><House size={14} aria-hidden />Home</button>}>
-      <svg ref={svg} viewBox="0 0 420 340" className="mx-auto block w-full max-w-xl select-none" style={{ touchAction: 'none' }} role="group" aria-label="Printer diagram"
-        onPointerMove={(e) => { if (drag) { const p = point(e); setDrag({ ...drag, distance: dragDistance(drag.axis, p.x - drag.x, p.y - drag.y) }); } }}
+      <svg ref={svg} viewBox="70 40 560 450" className="mx-auto block max-h-[60vh] w-full max-w-xl select-none" style={{ touchAction: 'none' }} role="group" aria-label="Printer diagram"
+        onPointerMove={(e) => {
+          if (!drag) return;
+          const p = point(e);
+          setDrag({ ...drag, distance: dragDistance(drag.axis, p.x - drag.x, p.y - drag.y, position?.[drag.axis] ?? null) });
+        }}
         onPointerUp={() => void release()} onPointerCancel={() => setDrag(null)}>
         <defs>
-          <Metal id="post" from="#aeb2b9" to="#8e939b" />
-          <Metal id="beam" from="#c9ccd2" to="#9aa0a8" across />
-          <Metal id="shell" from="#d6d8dd" to="#b4b8bf" />
           <pattern id="plate" width="7" height="7" patternUnits="userSpaceOnUse">
-            <rect width="7" height="7" fill="#44464c" /><circle cx="2" cy="2" r="0.9" fill="#6d7078" /><circle cx="5.5" cy="5" r="0.7" fill="#2f3136" />
+            <rect width="7" height="7" fill="#45474e" /><circle cx="2" cy="2" r="0.9" fill="#70737c" /><circle cx="5.5" cy="5" r="0.7" fill="#2f3137" />
           </pattern>
+          <radialGradient id="floor"><stop offset="0" stopColor="#000" stopOpacity="0.22" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
         </defs>
-        <ellipse cx={210} cy={312} rx={185} ry={14} fill="#000" opacity={0.12} />
-        {/* uprights with lead screws, caps and feet */}
-        {[52, 344].map((x) => (
-          <g key={x}>
-            <rect x={x} y={36} width={24} height={224} rx={3} fill="url(#post)" />
-            <line x1={x + 12} y1={46} x2={x + 12} y2={246} stroke="#6b7078" strokeWidth={3} strokeDasharray="2 2" />
-            <rect x={x - 3} y={26} width={30} height={16} rx={5} fill="#4f535a" />
-            <rect x={x - 6} y={236} width={36} height={30} rx={6} fill="#4f535a" />
+        <ellipse cx={project(128, 130, -10)[0]} cy={project(128, 130, -10)[1]} rx={250} ry={90} fill="url(#floor)" />
+
+        {/* frame behind the bed */}
+        <Block x={-34} d={POSTS} h={-4} w={324} deep={30} tall={18} faces={SILVER} />
+        {[-34, 268].map((px) => (
+          <g key={px}>
+            <Block x={px} d={POSTS} h={14} w={22} deep={24} tall={332} faces={SILVER} />
+            <line x1={project(px + 11, POSTS, 30)[0]} y1={project(px + 11, POSTS, 30)[1]} x2={project(px + 11, POSTS, 336)[0]} y2={project(px + 11, POSTS, 336)[1]} stroke="#656a73" strokeWidth={3} strokeDasharray="2 2" />
+            <Block x={px - 3} d={POSTS - 3} h={346} w={28} deep={30} tall={18} faces={DARK} />
+            <Block x={px - 4} d={POSTS - 4} h={14} w={30} deep={32} tall={34} faces={DARK} />
           </g>
         ))}
-        <rect x={76} y={28} width={268} height={13} rx={3} fill="url(#beam)" />
-        {/* base */}
-        <rect x={30} y={258} width={360} height={30} rx={10} fill="url(#beam)" />
-        {[44, 352].map((x) => <rect key={x} x={x} y={286} width={24} height={9} rx={3} fill="#25262a" />)}
-        {[150, 262].map((x) => <rect key={x} x={x} y={222} width={8} height={70} rx={3} fill="#2c2e33" />)}
-        {/* bed: down the screen is forward */}
-        <g transform={`translate(0 ${bedY})`} opacity={unsure('y')} {...handle('y')}>
-          <path d="M112 228 H308 L340 284 H80 Z" fill="#c06a2c" transform="translate(0 5)" />
-          <path d="M112 228 H308 L340 284 H80 Z" fill="url(#plate)" stroke={lit('y')} strokeWidth={4} />
-          <path d="M119 234 H301 L327 278 H93 Z" fill="none" stroke="#8b8f98" strokeWidth={1} opacity={0.6} />
-          <rect x={188} y={284} width={44} height={11} rx={3} fill="#3a3c42" />
-          <text x={210} y={262} textAnchor="middle" fontSize={12} fill="#fff" pointerEvents="none">↕ Bed (Y)</text>
+        <Block x={-12} d={POSTS + 2} h={350} w={280} deep={18} tall={12} faces={SILVER} />
+
+        {/* bed axis */}
+        <Block x={70} d={-60} h={-6} w={116} deep={300} tall={14} faces={SILVER} />
+        {[88, 164].map((rx) => <line key={rx} x1={project(rx, -52, 9)[0]} y1={project(rx, -52, 9)[1]} x2={project(rx, 232, 9)[0]} y2={project(rx, 232, 9)[1]} stroke="#3f434a" strokeWidth={4} strokeLinecap="round" />)}
+
+        <g style={{ ...smooth, transform: bedShift }} opacity={fade('y')} {...handle('y')}>
+          <Block x={96} d={96} h={9} w={64} deep={64} tall={6} faces={DARK} />
+          <polygon points={points(bed(0, 0), bed(256, 0), bed(256, 256), bed(0, 256))} transform="translate(0 7)" fill="#b8621f" />
+          <polygon points={points(bed(0, 0), bed(256, 0), bed(256, 256), bed(0, 256))} fill="url(#plate)" stroke={lit('y') === 'none' ? '#2a2c31' : lit('y')} strokeWidth={drag?.axis === 'y' ? 4 : 1} />
+          <polygon points={points(bed(10, 10), bed(246, 10), bed(246, 246), bed(10, 246))} fill="none" stroke="#9499a3" strokeWidth={1} opacity={0.5} />
+          <polygon points={points(bed(100, 0), bed(156, 0), bed(156, -16), bed(100, -16))} fill="#3a3c42" />
+          <text x={bed(128, 40)[0]} y={bed(128, 40)[1]} textAnchor="middle" fontSize={15} fontWeight={600} fill="#fff" pointerEvents="none">⤢ Bed (Y)</text>
+          <text x={bed(236, 236)[0]} y={bed(236, 236)[1]} textAnchor="end" fontSize={11} fill="#d6d8dd" pointerEvents="none">back</text>
+          <text x={bed(14, 10)[0]} y={bed(14, 10)[1]} fontSize={11} fill="#d6d8dd" pointerEvents="none">front</text>
         </g>
-        {/* touchscreen */}
-        <g transform="translate(306 280)" pointerEvents="none">
-          <rect width={78} height={46} rx={7} fill="url(#shell)" />
-          <rect x={6} y={6} width={66} height={34} rx={3} fill="#0b0c0f" />
-          <text x={39} y={28} textAnchor="middle" fontSize={11} fill="#8d90ff">A1</text>
+
+        {/* touchscreen, front right */}
+        <g pointerEvents="none">
+          <Block x={226} d={-92} h={-8} w={84} deep={20} tall={46} faces={SILVER} />
+          <polygon points={points(project(233, -92, -2), project(303, -92, -2), project(303, -92, 32), project(233, -92, 32))} fill="#0b0c0f" />
+          <text x={project(268, -92, 10)[0]} y={project(268, -92, 10)[1]} textAnchor="middle" fontSize={13} fill="#8d90ff">A1</text>
         </g>
-        {/* gantry: rail and belt */}
-        <g transform={`translate(0 ${railY})`} opacity={unsure('z')} {...handle('z')}>
-          <rect x={26} y={0} width={368} height={24} rx={4} fill="url(#beam)" stroke={lit('z')} strokeWidth={3} />
-          <rect x={40} y={8} width={340} height={7} rx={2} fill="#5d626b" />
-          <line x1={40} y1={19} x2={380} y2={19} stroke="#222327" strokeWidth={2.5} strokeDasharray="3 2" />
-          {[40, 352].map((x) => <rect key={x} x={x} y={-5} width={36} height={34} rx={6} fill="url(#shell)" />)}
-          <text x={58} y={16} fontSize={11} textAnchor="middle" fill="#333" pointerEvents="none">Z ↕</text>
+
+        {/* where the nozzle is over the plate */}
+        <g style={{ ...smooth, transform: `translateX(${headShift}px)` }} pointerEvents="none">
+          <line x1={nozzle[0]} y1={nozzle[1]} x2={nozzle[0]} y2={nozzle[1] + lift} stroke="var(--accent)" strokeWidth={1.5} strokeDasharray="4 4" />
+          <ellipse cx={nozzle[0]} cy={nozzle[1]} rx={10} ry={4.5} fill="none" stroke="var(--accent)" strokeWidth={2} />
         </g>
-        {/* cable and toolhead */}
-        <path d={`M356 ${railY} C 356 ${railY - 60}, ${headX + 20} ${railY - 72}, ${headX + 6} ${railY - 18}`} fill="none" stroke="#1b1c20" strokeWidth={5} strokeLinecap="round" pointerEvents="none" />
-        <g transform={`translate(${headX} ${railY})`} opacity={unsure('x')} {...handle('x')}>
-          <rect x={-8} y={-22} width={28} height={10} rx={3} fill="#4f535a" />
-          <rect x={-30} y={-14} width={60} height={58} rx={11} fill="url(#shell)" stroke={lit('x')} strokeWidth={3} />
-          <circle cx={0} cy={12} r={15} fill="#17181c" />
-          <circle cx={0} cy={12} r={9} fill="none" stroke="#e5b80b" strokeWidth={2.5} />
-          {[0, 120, 240].map((a) => <line key={a} x1={0} y1={12} x2={0} y2={4} stroke="#e5b80b" strokeWidth={2.5} transform={`rotate(${a} 0 12)`} />)}
-          <rect x={-20} y={44} width={40} height={8} rx={2} fill="#3a3c42" />
-          <rect x={-7} y={52} width={14} height={4} fill="#b9bdc4" />
-          <path d="M-7 56 H7 L2 62 H-2 Z" fill="#c99a45" />
-          <text x={0} y={40} textAnchor="middle" fontSize={10} fill="#444" pointerEvents="none">↔ X</text>
+
+        {/* gantry */}
+        <g style={{ ...smooth, transform: `translateY(${lift}px)` }} opacity={fade('z')} {...handle('z')}>
+          <Block x={-60} d={NOZZLE_DEPTH + 16} h={rail} w={350} deep={16} tall={26} faces={SILVER} />
+          <line x1={project(-52, NOZZLE_DEPTH + 16, rail + 8)[0]} y1={project(-52, NOZZLE_DEPTH + 16, rail + 8)[1]} x2={project(282, NOZZLE_DEPTH + 16, rail + 8)[0]} y2={project(282, NOZZLE_DEPTH + 16, rail + 8)[1]} stroke="#24262b" strokeWidth={3} strokeDasharray="4 2" />
+          {[-40, 260].map((px) => <Block key={px} x={px} d={NOZZLE_DEPTH + 10} h={rail - 5} w={36} deep={40} tall={36} faces={SILVER} />)}
+          <Block x={-74} d={NOZZLE_DEPTH + 14} h={rail + 2} w={16} deep={18} tall={14} faces={DARK} />
+          {drag?.axis === 'z' && <polyline points={points(project(-60, NOZZLE_DEPTH + 16, rail), project(290, NOZZLE_DEPTH + 16, rail))} stroke="var(--accent)" strokeWidth={4} />}
+          <text x={project(-22, NOZZLE_DEPTH + 10, rail + 9)[0]} y={project(-22, NOZZLE_DEPTH + 10, rail + 9)[1]} textAnchor="middle" fontSize={13} fontWeight={600} fill="#2b2d33" pointerEvents="none">Z ↕</text>
+        </g>
+
+        {/* feed cable from the toolhead to the right upright */}
+        <path d={`M ${project(x, NOZZLE_DEPTH + 6, BED_TOP + z + 100).join(' ')} C ${project(x, NOZZLE_DEPTH + 6, BED_TOP + z + 190).join(' ')}, ${project(250, POSTS, BED_TOP + z + 190).join(' ')}, ${project(276, POSTS, BED_TOP + rail - 20 + z).join(' ')}`}
+          fill="none" stroke="#3a3d44" strokeWidth={5} strokeLinecap="round" pointerEvents="none" />
+        {/* toolhead */}
+        <g style={{ ...smooth, transform: `translate(${headShift}px, ${lift}px)` }} opacity={fade('x')} {...handle('x')}>
+          <Block x={-28} d={NOZZLE_DEPTH - 6} h={BED_TOP + 26} w={56} deep={24} tall={72} faces={SILVER} />
+          <Block x={-18} d={NOZZLE_DEPTH - 6} h={BED_TOP + 13} w={36} deep={18} tall={13} faces={DARK} />
+          <circle cx={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[0]} cy={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[1]} r={16} fill="#17181c" stroke={lit('x')} strokeWidth={3} />
+          <circle cx={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[0]} cy={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[1]} r={9} fill="none" stroke="#e5b80b" strokeWidth={2.5} />
+          <path d={`M ${nozzle[0] - 8} ${nozzle[1] - 13} h 16 l -6 13 h -4 z`} fill="#c99a45" />
+          <text x={project(0, NOZZLE_DEPTH - 6, BED_TOP + 36)[0]} y={project(0, NOZZLE_DEPTH - 6, BED_TOP + 36)[1]} textAnchor="middle" fontSize={13} fontWeight={600} fill="#2b2d33" pointerEvents="none">↔ X</text>
         </g>
       </svg>
       <p className="mt-2 text-center text-sm font-semibold tabular-nums" role="status">
         {drag?.distance ? `${drag.axis.toUpperCase()} ${drag.distance > 0 ? '+' : ''}${drag.distance} mm, let go to move` : `X ${read('x')} · Y ${read('y')} · Z ${read('z')}`}
       </p>
       <p className="mt-1 text-center text-xs text-muted">
-        Press Home to set the position. It is worked out from what A1 Studio sends, not measured: moving the printer by hand, from its screen or another app is not seen.
+        {position && known('x') ? '' : 'Press Home to set the position; until then the drawing cannot follow. '}
+        The position is worked out from what A1 Studio sends, not measured.
       </p>
     </Card>
   );

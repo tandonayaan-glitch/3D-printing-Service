@@ -29,6 +29,17 @@ is public: never commit passwords, keys, email addresses or the data/ folder.
 - `needed/needed.md` lists what to buy and install.
 - The public `gh-pages` demo was updated with these.
 
+## Also new
+
+- Motion drawing redrawn in perspective (Y slides front to back). Jogs up to the
+  full 256 mm, refused if they would leave the travel.
+- **Clear bed** button (`eject.py`, `components/BedClear.tsx`): short or tall,
+  by model height. The owner chose "test first": on a real printer it is locked
+  until a dry run and an explicit allow; it never homes, never runs by itself,
+  waits for a bed of 30 C or less, and leaves the plate unconfirmed. **Never
+  run on a real A1.**
+- Queue rows lined up.
+
 ## Where things are
 
 | What | Where |

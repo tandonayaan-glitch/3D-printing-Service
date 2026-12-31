@@ -38,6 +38,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 | AMS lite page, live view (`pages/Ams.tsx`, `pages/Live.tsx`) | Browser walkthrough on the simulator |
 | Printer search (`discovery.py`, UDP 2021) | Unit tests with a local packet; **not tried with a real A1** |
 | Self-test of every control (`selftest.py`) | Automated tests and walkthrough |
+| Bed clearing (`eject.py`) | Unit tests and simulator only; **never run on a real A1** |
 | Linux gateway | Installed, paired and driven on x86 with a simulated printer |
 | Termux gateway | Same agent; installer never run on Android |
 | ESP32-S3 | Compiles (IDF 5.4); allowlist host-tested; never run |
@@ -46,8 +47,8 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` (Linux, with `CJSON_DIR`) | 221 passed |
-| `npm test` (vitest) | 18 passed |
+| `pytest` (Linux, with `CJSON_DIR`) | 239 passed |
+| `npm test` (vitest) | 19 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
 | `tools/e2e.sh` (Linux; not on Windows) | all workflows OK, 0 layout problems, 0 page errors, 0 external requests |
@@ -189,6 +190,10 @@ gateways use `/api/gateway/v1/*` with tokens.
     more simulator scenarios, `needed/needed.md`. Removed the sample dashboard.
     The paint tool edits colours in the 3MF, not G-code: the slicer makes G-code
     on the owner's computer, so no cloud server is needed.
+
+17. Motion drawing in perspective with full-travel jogs. Bed clearing
+    (`eject.py`): the owner was told the damage risk (2027-01-01) and chose
+    "test first". Keep the locks. It is not chained into the queue.
 
 ## Owner preferences and decisions
 
