@@ -144,6 +144,11 @@ gateways use `/api/gateway/v1/*` with tokens.
 - Asked about, not built: an estimated X/Y/Z position after homing, stored by the
   server (no ESP32 needed; it cannot sense position). Label it as an estimate.
 
+- Owner chose a free public address (Tailscale Funnel, Google sign-in only).
+  Not set up: the current PC's network blocks Tailscale. Do it on a personal,
+  always-on computer at home, then add that https address as a Google redirect
+  URI and run `run.py --set-google` again.
+
 ## Owner preferences and decisions
 
 - Wants a modern, rounded, colourful look and realistic A1 + **AMS lite** drawings.
