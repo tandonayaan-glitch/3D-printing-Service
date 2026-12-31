@@ -138,6 +138,12 @@ gateways use `/api/gateway/v1/*` with tokens.
    yet tried with real OAuth keys. The allowed address stays in the local
    database: never commit it.
 
+8. Dashboard 3D view can play back a sliced file (`lib/playback.ts`,
+   `components/PrintPlayer.tsx`): scrub, play, 0.5-16x. Display only. Google
+   sign-in screen restyled. Real Google sign-in worked on 2026-12-31.
+- Asked about, not built: an estimated X/Y/Z position after homing, stored by the
+  server (no ESP32 needed; it cannot sense position). Label it as an estimate.
+
 ## Owner preferences and decisions
 
 - Wants a modern, rounded, colourful look and realistic A1 + **AMS lite** drawings.

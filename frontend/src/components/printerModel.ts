@@ -3,12 +3,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { orderSegments, type PreviewState, type Segment } from '../lib/playback';
 import type { Telemetry } from '../lib/types';
 
-export interface PrinterModel { update: (t: Telemetry | null, online: boolean) => void; dispose: () => void }
+export interface PrinterModel {
+  update: (t: Telemetry | null, online: boolean) => void;
+  /** Play a print back on the model, or null to return to the live readings. */
+  preview: (state: PreviewState | null) => void;
+  dispose: () => void;
+}
 
 const BED_TOP = 5.2;
 const PART_HEIGHT = 9;
+const MM = 23.2 / 256;  // scene centimetres per printer millimetre, to fit the drawn plate
 const SPOTS = [[-7.6, 7.4], [7.6, 7.4], [-7.6, -7.4], [7.6, -7.4]] as const;
 const HOLDER = { x: 35, y: 17.5, z: -3, yaw: 0.98 };
 
@@ -112,6 +119,42 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
   const screen = mat(0x07080a, 0.08, 0.3, { emissive: 0x6d6ff5, emissiveIntensity: 0 });
   const bar = mat(0x6d6ff5, 0.4, 0, { emissive: 0x6d6ff5, emissiveIntensity: 1.4 });
   let progressBar: THREE.Mesh | null = null;
+  let vase: THREE.Mesh | null = null;
+  // A print being played back: one small bar per extrusion, revealed in order.
+  let shown: PreviewState | null = null;
+  let segments: Segment[] = [];
+  let paths: THREE.InstancedMesh | null = null;
+  const dropPaths = () => {
+    if (!paths) return;
+    bed.remove(paths);
+    paths.geometry.dispose();
+    (paths.material as THREE.Material).dispose();
+    paths.dispose();
+    paths = null;
+    segments = [];
+  };
+  const buildPaths = (state: PreviewState) => {
+    dropPaths();
+    if (!state.path) return;
+    segments = orderSegments(state.path.tools);
+    const heights = [...new Set(segments.map((s) => s.z))];
+    const layer = heights.length > 1 ? (heights[heights.length - 1] - heights[0]) / (heights.length - 1) : 0.2;
+    paths = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.45 }), segments.length);
+    const piece = new THREE.Object3D();
+    const colour = new THREE.Color();
+    const fallback = Object.values(state.colours)[0] ?? '#10b981';
+    segments.forEach((s, i) => {
+      const dx = (s.x1 - s.x0) * MM, dy = (s.y1 - s.y0) * MM;
+      piece.position.set(((s.x0 + s.x1) / 2 - 128) * MM, BED_TOP + (s.z - layer / 2) * MM, (128 - (s.y0 + s.y1) / 2) * MM);
+      piece.rotation.set(0, Math.atan2(dy, dx), 0);
+      piece.scale.set(Math.hypot(dx, dy) + 0.45 * MM, layer * MM, 0.5 * MM);
+      piece.updateMatrix();
+      paths!.setMatrixAt(i, piece.matrix);
+      paths!.setColorAt(i, colour.set(state.colours[s.tool + 1] ?? fallback));
+    });
+    paths.frustumCulled = false;
+    bed.add(paths);
+  };
   const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), BED_TOP);
   const partMaterial = new THREE.MeshPhysicalMaterial({ color: 0x10b981, roughness: 0.42, clearcoat: 0.25, side: THREE.DoubleSide, clippingPlanes: [clip], clipShadows: true });
   if (view === 'printer') {
@@ -139,7 +182,7 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
     // the part, layer by layer
     const profile = [[0, 0], [3, 0], [4.3, 1.6], [4.6, 3.6], [3.6, 5.6], [2.5, 6.9], [2.7, 8], [3.5, 9]].map(([r, y]) => new THREE.Vector2(r, y));
     const smooth = new THREE.SplineCurve(profile).getPoints(90).map((p, i) => new THREE.Vector2(Math.max(0, p.x + (i % 2 ? 0.035 : -0.035)), p.y));
-    add(new THREE.LatheGeometry(smooth, 72), partMaterial, 0, BED_TOP, 0, bed);
+    vase = add(new THREE.LatheGeometry(smooth, 72), partMaterial, 0, BED_TOP, 0, bed);
     root.add(bed);
     // small tilted touchscreen at the front right corner
     const panel = new THREE.Group();
@@ -336,14 +379,17 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
     render();
   };
 
+  let reading: [Telemetry | null, boolean] = [null, false];
   const update = (t: Telemetry | null, online: boolean) => {
-    const printing = online && t?.gcode_state === 'RUNNING';
-    const active = online && !!t && (t.busy || t.gcode_state === 'FINISH');
-    const progress = active ? Math.min(100, t.gcode_state === 'FINISH' ? 100 : t.progress ?? 0) / 100 : 0;
+    reading = [t, online];
+    const printing = !shown && online && t?.gcode_state === 'RUNNING';
+    const active = !!shown || (online && !!t && (t.busy || t.gcode_state === 'FINISH'));
+    const progress = shown ? shown.progress
+      : active && t ? Math.min(100, t.gcode_state === 'FINISH' ? 100 : t.progress ?? 0) / 100 : 0;
     const trays = (t?.trays ?? []).filter((x) => x.id !== 254).slice(0, 4);
     const loaded = t?.trays.find((x) => x.id === t.active_tray)?.color ?? null;
     const hot = online && (t?.nozzle_temp ?? 0) > 60;
-    const key = JSON.stringify([printing, active, Math.round(progress * 200), trays.map((x) => x.color), t?.active_tray, hot, (t?.bed_temp ?? 0) > 40, online]);
+    const key = JSON.stringify([printing, active, Math.round(progress * 200), trays.map((x) => x.color), t?.active_tray, hot, (t?.bed_temp ?? 0) > 40, online, shown?.id, shown?.progress]);
     if (key === last) return;
     last = key;
 
@@ -360,6 +406,14 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
     partMaterial.color.set(loaded ?? '#10b981');
     liveFilament.color.set(loaded ?? '#d4d4d8');
     printedHeight.now = PART_HEIGHT * progress;
+    if (vase) vase.visible = !shown?.path;
+    let nozzleAt: Segment | null = null;
+    if (paths) {
+      paths.count = Math.round(segments.length * progress);
+      nozzleAt = segments[Math.max(0, paths.count - 1)] ?? null;
+      printedHeight.now = nozzleAt && paths.count ? nozzleAt.z * MM : 0;
+    }
+    if (shown) partMaterial.color.set(Object.values(shown.colours)[0] ?? loaded ?? '#10b981');
     clip.constant = BED_TOP + Math.max(printedHeight.now, -1);
     bedEdge.emissiveIntensity = online && (t?.bed_temp ?? 0) > 40 ? 0.55 : 0;
     nozzle.emissiveIntensity = hot ? 1.3 : 0;
@@ -372,7 +426,7 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
     if (view === 'printer') {
       // the nozzle tip sits 5.6 below the rail
       const tip = active ? BED_TOP + printedHeight.now + 0.2 : BED_TOP + 13;
-      gantry.position.y = tip + 5.6;
+      gantry.position.y = Math.min(tip + 5.6, 31);
       clearFeed();
       const y = gantry.position.y;
       const world = (x: number, sy: number, z: number): [number, number, number] => {
@@ -391,6 +445,14 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
     cancelAnimationFrame(frame);
     head.position.x = 0;
     bed.position.z = 1;
+    if (nozzleAt) {
+      // As on an A1, the toolhead moves across and the plate moves front to back.
+      head.position.x = (nozzleAt.x1 - 128) * MM;
+      bed.position.z = -0.1 - (128 - nozzleAt.y1) * MM;
+    } else if (shown && progress > 0 && progress < 1) {
+      head.position.x = Math.sin(progress * 900) * 3.4;
+      bed.position.z = 1 + Math.sin(progress * 610) * 2.2;
+    }
     if (printing && !still) frame = requestAnimationFrame(animate);
     render();
   };
@@ -400,6 +462,7 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
     observer.disconnect();
     controls.dispose();
     clearFeed();
+    dropPaths();
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       mesh.geometry?.dispose();
@@ -412,6 +475,16 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
     renderer.domElement.remove();
   };
 
+  const preview = (state: PreviewState | null) => {
+    if (view !== 'printer') return;
+    if (state?.id !== shown?.id || state?.path !== shown?.path) {
+      if (state) buildPaths(state); else dropPaths();
+    }
+    shown = state;
+    last = '';
+    update(...reading);
+  };
+
   update(null, false);
-  return { update, dispose };
+  return { update, preview, dispose };
 }

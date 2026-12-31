@@ -3,9 +3,11 @@ import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
 import { Printer3D } from '../components/Printer3D';
+import { PrintPlayer } from '../components/PrintPlayer';
 import { QuickActions } from '../components/QuickActions';
 import { Badge, CameraView, Callout, Card, Empty, Page, PlateBanner, Progress, Skeleton, useCan } from '../components/ui';
 import { duration, jobName, value, when } from '../lib/format';
+import type { PreviewState } from '../lib/playback';
 import { SAMPLE, sampleTrend } from '../lib/sample';
 import { useStore } from '../lib/store';
 import type { AppEvent, PrintRecord, Queue, Telemetry } from '../lib/types';
@@ -40,6 +42,7 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
   const busy = t.busy && (online || sample);
   // Counted from the last report (or from opening the page, for sample data).
   const [opened] = useState(() => Date.now());
+  const [preview, setPreview] = useState<PreviewState | null>(null);
   const finish = busy && t.remaining_min !== null ? new Date((t.updated_at ? t.updated_at * 1000 : opened) + t.remaining_min * 60000) : null;
   const headline = sample ? 'Sample print' : !online ? 'Offline' : t.gcode_state === 'RUNNING' ? 'Printing' : t.gcode_state === 'PAUSE' ? 'Paused'
     : t.gcode_state === 'PREPARE' ? 'Preparing' : t.gcode_state === 'FINISH' ? 'Finished' : t.gcode_state === 'FAILED' ? 'Stopped' : 'Ready';
@@ -48,8 +51,9 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
   return (
     <Card className="overflow-hidden !p-0">
       <div className="grid gap-x-6 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
-        <div className="relative flex items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
-          <Printer3D t={t} online={online || sample} className="w-full max-w-md" />
+        <div className="relative flex flex-col items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
+          <Printer3D t={t} online={online || sample} preview={preview} className="w-full max-w-md" />
+          <PrintPlayer onChange={setPreview} />
           <span className="absolute left-3 top-3 text-xs font-medium text-muted">Bambu Lab A1</span>
         </div>
         <div className="flex min-w-0 flex-col gap-4 p-4 lg:pl-0 lg:pr-5">

@@ -26,10 +26,11 @@ export default function Printer3DScene({ onFail, ...props }: Printer3DProps & { 
   }, []);
 
   useEffect(() => { model.current?.update(props.t ?? null, props.online); });
+  useEffect(() => { model.current?.preview(props.preview ?? null); }, [props.preview]);
 
   const state = props.online ? props.t?.gcode_state ?? 'state unknown' : 'offline';
   return (
     <div ref={host} role="img" aria-label={props.view === 'ams' ? 'AMS lite, 3D view' : `Printer, ${state}, 3D view`}
-      title="Drag to turn" className={`aspect-[5/4] cursor-grab active:cursor-grabbing ${props.online ? '' : 'opacity-60'} ${props.className ?? ''}`} />
+      title="Drag to turn" className={`aspect-[5/4] cursor-grab active:cursor-grabbing ${props.online || props.preview ? '' : 'opacity-60'} ${props.className ?? ''}`} />
   );
 }

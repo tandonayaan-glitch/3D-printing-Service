@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import type { PreviewState } from '../lib/playback';
 import type { Telemetry, Tray } from '../lib/types';
 import { AmsUnit } from './AmsLite';
 import { PrinterArt } from './PrinterArt';
@@ -11,6 +12,7 @@ export interface Printer3DProps {
   /** 'ams' draws the spool holder alone. */
   view?: 'printer' | 'ams';
   onPick?: (tray: Tray) => void;
+  preview?: PreviewState | null;
   className?: string;
 }
 
