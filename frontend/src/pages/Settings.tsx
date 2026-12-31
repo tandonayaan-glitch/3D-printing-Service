@@ -138,6 +138,37 @@ function Account() {
   );
 }
 
+interface Attempts {
+  devices: { ip: string; attempts: number; failed: number; last_seen: number; accounts: string | null }[];
+  recent: { ts: number; ip: string; account: string; method: string; success: number; agent: string }[];
+}
+
+function SignIns() {
+  const { data } = useData<Attempts>('/auth/attempts', 15000);
+  return (
+    <Card title="Sign-in attempts">
+      {!data?.recent.length ? <Empty>No sign-ins recorded yet.</Empty> : (
+        <div className="space-y-5 overflow-x-auto text-[13px]">
+          <table className="w-full text-left">
+            <caption className="label pb-1 text-left">Devices by IP address</caption>
+            <thead className="text-muted"><tr><th className="pr-3 font-medium">IP</th><th className="pr-3 font-medium">Tries</th><th className="pr-3 font-medium">Failed</th><th className="pr-3 font-medium">Accounts</th><th className="font-medium">Last seen</th></tr></thead>
+            <tbody>{data.devices.map((d) => (
+              <tr key={d.ip} className="border-t border-line"><td className="py-1.5 pr-3 tabular-nums">{d.ip}</td><td className="pr-3">{d.attempts}</td><td className={`pr-3 ${d.failed ? 'text-critical' : ''}`}>{d.failed}</td><td className="break-all pr-3">{d.accounts ?? 'unknown'}</td><td className="text-muted">{when(d.last_seen)}</td></tr>
+            ))}</tbody>
+          </table>
+          <table className="w-full text-left">
+            <caption className="label pb-1 text-left">Last {data.recent.length} attempts</caption>
+            <thead className="text-muted"><tr><th className="pr-3 font-medium">When</th><th className="pr-3 font-medium">IP</th><th className="pr-3 font-medium">Account</th><th className="pr-3 font-medium">Result</th><th className="font-medium">Device</th></tr></thead>
+            <tbody>{data.recent.map((a, i) => (
+              <tr key={i} className="border-t border-line align-top"><td className="py-1.5 pr-3 text-muted">{when(a.ts)}</td><td className="pr-3 tabular-nums">{a.ip}</td><td className="break-all pr-3">{a.account || 'unknown'}</td><td className={`pr-3 ${a.success ? 'text-good' : 'text-critical'}`}>{a.success ? 'Signed in' : 'Refused'} ({a.method})</td><td className="max-w-64 truncate text-muted" title={a.agent}>{a.agent}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 type Section = 'printer' | 'storage' | 'account';
 
 export default function Settings() {
@@ -146,7 +177,7 @@ export default function Settings() {
     <Page title="Settings" actions={<Segmented label="Section" value={section} onChange={setSection} options={[['printer', 'Printer'], ['storage', 'Storage'], ['account', 'Account']]} />}>
       {section === 'printer' && <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><Connection /><Diagnostics /></div>}
       {section === 'storage' && <Storage />}
-      {section === 'account' && <Account />}
+      {section === 'account' && <><Account /><SignIns /></>}
       <Link to="/maintenance" className="card flex items-center gap-3 text-[13px] hover:border-line-strong"><Wrench size={16} className="text-muted" aria-hidden /><span><b className="block">Maintenance</b><span className="text-muted">Service intervals now have their own page.</span></span></Link>
     </Page>
   );

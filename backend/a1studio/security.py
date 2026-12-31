@@ -18,6 +18,7 @@ _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash("timing-equalisation-only")
 
 MIN_PASSWORD_LENGTH = 10
+KEPT_ATTEMPTS = 5000
 
 
 class SecretBox:
@@ -96,6 +97,25 @@ class AuthService:
     def succeeded(self, client: str) -> None:
         self.limiter.reset(client)
         self.total_limiter.reset("all")
+
+    def record(self, ip: str, account: str, method: str, success: bool, agent: str) -> None:
+        """Log one sign-in attempt. Passwords are never passed in."""
+        row_id = self.db.insert(
+            "login_attempts", ts=time.time(), ip=ip[:64], account=account.strip()[:80],
+            method=method, success=int(success), agent=agent[:200],
+        )
+        self.db.execute("DELETE FROM login_attempts WHERE id<=?", (row_id - KEPT_ATTEMPTS,))
+
+    def attempts(self, recent: int = 100) -> dict:
+        return {
+            "devices": self.db.all(
+                "SELECT ip, COUNT(*) AS attempts, SUM(1-success) AS failed, MAX(ts) AS last_seen, "
+                "GROUP_CONCAT(DISTINCT NULLIF(account,'')) AS accounts FROM login_attempts "
+                "GROUP BY ip ORDER BY last_seen DESC"),
+            "recent": self.db.all(
+                "SELECT ts, ip, account, method, success, agent FROM login_attempts "
+                "ORDER BY id DESC LIMIT ?", (recent,)),
+        }
 
     def is_configured(self) -> bool:
         return self.db.one("SELECT id FROM users") is not None

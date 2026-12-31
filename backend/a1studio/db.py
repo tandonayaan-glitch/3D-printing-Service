@@ -123,6 +123,12 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE queue ADD COLUMN simulated INTEGER NOT NULL DEFAULT 0;
     """,
+    """
+    CREATE TABLE login_attempts (
+        id INTEGER PRIMARY KEY, ts REAL NOT NULL, ip TEXT NOT NULL, account TEXT NOT NULL,
+        method TEXT NOT NULL, success INTEGER NOT NULL, agent TEXT NOT NULL
+    );
+    """,
 ]
 
 

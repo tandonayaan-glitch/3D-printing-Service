@@ -30,6 +30,10 @@ MAX_PENDING = 200
 class SignInRefused(Exception):
     """Google sign-in did not lead to the allowed account."""
 
+    def __init__(self, message: str, email: str = ""):
+        super().__init__(message)
+        self.email = email
+
 
 def normalise_url(url: str) -> str:
     """The address people open A1 Studio at. Plain HTTP is allowed for localhost only."""
@@ -107,7 +111,7 @@ class GoogleSignIn:
             raise SignInRefused("Google's answer was not meant for this sign-in")
         email = str(claims.get("email", "")).lower()
         if claims.get("email_verified") is not True or email != config["email"]:
-            raise SignInRefused(f"{email or 'An unknown account'} is not allowed")
+            raise SignInRefused(f"{email or 'An unknown account'} is not allowed", email)
         return email
 
     def _exchange(self, config: dict, code: str, verifier: str) -> dict:

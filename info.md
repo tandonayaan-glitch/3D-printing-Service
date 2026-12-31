@@ -43,7 +43,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 192 passed, 2 ESP32 skipped |
+| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 194 passed, 2 ESP32 skipped |
 | `npm test` (vitest) | 13 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
@@ -148,6 +148,10 @@ gateways use `/api/gateway/v1/*` with tokens.
   Not set up: the current PC's network blocks Tailscale. Do it on a personal,
   always-on computer at home, then add that https address as a Google redirect
   URI and run `run.py --set-google` again.
+
+9. Sign-in log (`login_attempts` table, Settings > Account): IP, account, method,
+   result and browser; never the password. Forwarding headers are believed only
+   from a proxy on the same computer. Sign-in screen no longer hints who may enter.
 
 ## Owner preferences and decisions
 

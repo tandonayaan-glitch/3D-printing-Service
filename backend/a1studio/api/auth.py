@@ -31,6 +31,33 @@ def _client(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _address(request: Request) -> str:
+    """The visitor's address, for the sign-in log.
+
+    A proxy or tunnel on this computer connects from loopback and names the
+    visitor in a header. Headers from any other peer are not believed.
+    """
+    client = _client(request)
+    try:
+        local = ipaddress.ip_address(client).is_loopback
+    except ValueError:
+        local = False
+    if local:
+        # The last entry is the one the proxy itself added.
+        for name in ("cf-connecting-ip", "x-forwarded-for"):
+            value = request.headers.get(name, "").split(",")[-1].strip()
+            try:
+                return str(ipaddress.ip_address(value))
+            except ValueError:
+                continue
+    return client
+
+
+def _record(request: Request, account: str, method: str, success: bool) -> None:
+    services(request).auth.record(_address(request), account, method, success,
+                                  request.headers.get("user-agent", ""))
+
+
 def _is_loopback(request: Request) -> bool:
     # A proxy or tunnel on this computer connects from loopback for remote visitors.
     if any(h in request.headers for h in ("forwarded", "x-forwarded-for", "cf-connecting-ip")):
@@ -97,17 +124,22 @@ def setup(body: Credentials, request: Request, response: Response):
 @router.post("/login")
 def login(body: Credentials, request: Request, response: Response):
     s = services(request)
+    if s.google.config():
+        _record(request, body.username, "password", False)
     _password_only(request)
     key = _client(request)
     wait = s.auth.retry_after(key)
     if wait > 0:
+        _record(request, body.username, "password", False)
         raise HTTPException(429, f"Too many attempts; try again in {int(wait) + 1} s",
                             headers={"Retry-After": str(int(wait) + 1)})
     if not s.auth.verify(body.username, body.password):
         s.auth.failed(key)
-        s.db.event("auth", "warning", f"Failed sign-in from {key}")
+        _record(request, body.username, "password", False)
+        s.db.event("auth", "warning", f"Failed sign-in from {_address(request)}")
         raise HTTPException(401, "Incorrect username or password")
     s.auth.succeeded(key)
+    _record(request, body.username, "password", True)
     token, csrf = s.auth.create_session()
     _set_cookie(request, response, token)
     return {"csrf": csrf}
@@ -137,15 +169,22 @@ def google_callback(request: Request, state: str = "", code: str = ""):
     try:
         email = s.google.finish(state, request.cookies.get(OAUTH_COOKIE), code)
     except SignInRefused as exc:
-        s.db.event("auth", "warning", f"Google sign-in refused: {exc}")
+        _record(request, exc.email, "google", False)
+        s.db.event("auth", "warning", f"Google sign-in refused from {_address(request)}: {exc}")
         response = RedirectResponse("/?signin=refused", 303)
     else:
         response = RedirectResponse("/", 303)
         token, _ = s.auth.create_session()
         _set_cookie(request, response, token)
+        _record(request, email, "google", True)
         s.db.event("auth", "info", f"Signed in with Google as {email}")
     response.delete_cookie(OAUTH_COOKIE, path=OAUTH_PATH)
     return response
+
+
+@router.get("/attempts")
+def attempts(request: Request, _=Depends(require_auth)):
+    return services(request).auth.attempts()
 
 
 @router.post("/logout")
