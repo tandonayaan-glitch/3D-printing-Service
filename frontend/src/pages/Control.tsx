@@ -9,7 +9,8 @@ import { useStore } from '../lib/store';
 
 type Section = 'temperature' | 'cooling' | 'speed' | 'job' | 'maintenance';
 const MODES = [['Silent', 50], ['Standard', 100], ['Sport', 124], ['Ludicrous', 166]] as const;
-const OPTIONS = [['timelapse', 'Timelapse'], ['camera_record', 'Camera recording'], ['auto_recovery', 'Step-loss auto recovery'], ['sound_enable', 'Prompt sounds']] as const;
+const OPTIONS = [['timelapse', 'Timelapse'], ['camera_record', 'Camera recording'], ['auto_recovery', 'Step-loss auto recovery'], ['sound_enable', 'Prompt sounds'],
+  ['auto_switch_filament', 'AMS auto refill'], ['air_print_detect', 'Detect printing with no filament']] as const;
 const CALIBRATIONS = [['bed_level', 'Bed levelling'], ['vibration', 'Vibration compensation'], ['motor_noise', 'Motor noise cancellation']] as const;
 
 export default function Control() {

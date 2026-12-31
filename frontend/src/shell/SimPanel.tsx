@@ -1,4 +1,6 @@
-import { CableCar, CheckCheck, CirclePlay, Eraser, FastForward, PlugZap, Power, PowerOff, RadioTower, ServerCrash, Unplug, X, XOctagon, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
+import { api } from '../lib/api';
+import { CableCar, Check, CheckCheck, CircleSlash, ListChecks, MemoryStick, Repeat, Wifi, CirclePlay, Eraser, FastForward, PlugZap, Power, PowerOff, RadioTower, ServerCrash, Unplug, X, XOctagon, type LucideIcon } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 import { Segmented } from '../components/ui';
@@ -7,8 +9,14 @@ interface Sim { active: boolean; online?: boolean; powered?: boolean; gateway_do
 
 /** Scenario controls for the built-in simulator. The server refuses them on any other connection. */
 export function SimPanel({ close }: { close: () => void }) {
-  const { act, live } = useStore();
+  const { act, live, toast } = useStore();
   const { data, reload } = useData<Sim>('/sim', 2000);
+  const [test, setTest] = useState<{ name: string; ok: boolean; detail: string }[] | 'running' | null>(null);
+  const selfTest = async () => {
+    setTest('running');
+    try { setTest((await api<{ results: { name: string; ok: boolean; detail: string }[] }>('POST', '/sim/selftest')).results); }
+    catch (e) { toast((e as Error).message, 'error'); setTest(null); }
+  };
   const run = async (path: string, body: Record<string, unknown> = {}, success?: string) => { await act(path, body, { success }); reload(); };
   const state = data?.state ?? '';
   const printing = state === 'RUNNING' || state === 'PAUSE' || state === 'PREPARE';
@@ -50,6 +58,12 @@ export function SimPanel({ close }: { close: () => void }) {
               {action('finish', 'Finish now', CheckCheck, state === 'RUNNING' || state === 'PAUSE', 'Jump to 100%')}
               {action('clear_errors', 'Clear errors', Eraser, !!data?.online, 'As on the screen')}
             </>)}
+            {group('Printer conditions', <>
+              {action('swap_spools', 'Swap spools', Repeat, !!data?.online && !printing, 'Colours move round')}
+              {action('empty_slot', 'Empty slot 4', CircleSlash, !!data?.online && !printing, 'Spool removed')}
+              {action('weak_wifi', 'Weak Wi-Fi', Wifi, !!data?.online, 'Signal drops')}
+              {action('remove_sd', 'SD card out / in', MemoryStick, !!data?.online, 'Toggles the card')}
+            </>)}
             {group('Connection', <>
               {action('disconnect', 'Network drops', Unplug, !!data?.online, 'Print keeps running')}
               {action('reconnect', 'Network returns', PlugZap, !!data?.powered && !data.online && !data.gateway_down, 'Reconnect')}
@@ -61,6 +75,19 @@ export function SimPanel({ close }: { close: () => void }) {
               {action('restore_power', 'Power returns', Power, data?.powered === false, 'Boots idle')}
               {action('resume_on_screen', 'Resume on printer screen', CirclePlay, !!data?.can_resume_on_screen, 'After a power cut')}
             </>)}
+            <section>
+              <h3 className="label mb-1.5">Test everything</h3>
+              <button className="btn w-full" disabled={test === 'running'} onClick={selfTest}><ListChecks size={14} aria-hidden />{test === 'running' ? 'Testing…' : 'Run every control once'}</button>
+              <p className="mt-1 text-xs text-muted">Uses a private virtual printer. It checks this app, not your A1.</p>
+              {Array.isArray(test) && (
+                <div className="mt-2 text-[13px]">
+                  <p className={`font-semibold ${test.every((r) => r.ok) ? 'text-good' : 'text-critical'}`}>{test.filter((r) => r.ok).length} of {test.length} passed</p>
+                  <ul className="mt-1 space-y-0.5">
+                    {test.map((r) => <li key={r.name} className="flex gap-1.5">{r.ok ? <Check size={14} className="shrink-0 text-good" aria-label="passed" /> : <X size={14} className="shrink-0 text-critical" aria-label="failed" />}<span>{r.name}{!r.ok && <span className="block text-xs text-muted">{r.detail}</span>}</span></li>)}
+                  </ul>
+                </div>
+              )}
+            </section>
             <p className="text-xs text-muted">Watch Recovery while you try these.</p>
           </>
         )}

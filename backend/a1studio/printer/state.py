@@ -61,6 +61,8 @@ def _tray(raw: dict, tray_id: int, label: str) -> dict[str, Any]:
         "color": f"#{color[:6]}" if len(color) >= 6 else None,
         "nozzle_min": _int(raw.get("nozzle_temp_min")) or None,
         "nozzle_max": _int(raw.get("nozzle_temp_max")) or None,
+        # Only spools with a Bambu tag report this; -1 means unknown.
+        "remain": remain if (remain := _int(raw.get("remain"))) is not None and 0 <= remain <= 100 else None,
     }
 
 

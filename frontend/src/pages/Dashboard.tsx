@@ -8,7 +8,6 @@ import { QuickActions } from '../components/QuickActions';
 import { Badge, CameraView, Callout, Card, Empty, Page, PlateBanner, Progress, Skeleton, useCan } from '../components/ui';
 import { duration, jobName, value, when } from '../lib/format';
 import type { PreviewState } from '../lib/playback';
-import { SAMPLE, sampleTrend } from '../lib/sample';
 import { useStore } from '../lib/store';
 import type { AppEvent, PrintRecord, Queue, Telemetry } from '../lib/types';
 import { useData } from '../lib/useData';
@@ -35,16 +34,16 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="min-w-0"><div className="label">{label}</div><div className="truncate text-[15px] font-semibold tabular-nums">{children}</div></div>
 );
 
-function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
+function Hero({ t }: { t: Telemetry }) {
   const { live, act } = useStore();
   const can = useCan();
   const online = !!live.status?.connected;
-  const busy = t.busy && (online || sample);
-  // Counted from the last report (or from opening the page, for sample data).
+  const busy = t.busy && online;
+  // Counted from the last report.
   const [opened] = useState(() => Date.now());
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const finish = busy && t.remaining_min !== null ? new Date((t.updated_at ? t.updated_at * 1000 : opened) + t.remaining_min * 60000) : null;
-  const headline = sample ? 'Sample print' : !online ? 'Offline' : t.gcode_state === 'RUNNING' ? 'Printing' : t.gcode_state === 'PAUSE' ? 'Paused'
+  const headline = !online ? 'Offline' : t.gcode_state === 'RUNNING' ? 'Printing' : t.gcode_state === 'PAUSE' ? 'Paused'
     : t.gcode_state === 'PREPARE' ? 'Preparing' : t.gcode_state === 'FINISH' ? 'Finished' : t.gcode_state === 'FAILED' ? 'Stopped' : 'Ready';
   const tone = !online ? 'neutral' : t.gcode_state === 'PAUSE' ? 'warning' : t.gcode_state === 'FAILED' ? 'critical' : 'good';
   const control = (path: string, body: Record<string, unknown> = {}) => act(path, body, { success: 'Accepted by printer', idempotent: true });
@@ -52,7 +51,7 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
     <Card className="overflow-hidden !p-0">
       <div className="grid gap-x-6 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
         <div className="relative flex flex-col items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
-          <Printer3D t={t} online={online || sample} preview={preview} className="w-full max-w-md" />
+          <Printer3D t={t} online={online} preview={preview} className="w-full max-w-md" />
           <PrintPlayer onChange={setPreview} />
           <span className="absolute left-3 top-3 text-xs font-medium text-muted">Bambu Lab A1</span>
         </div>
@@ -86,7 +85,7 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
               : busy && <button className="btn" disabled={!can('print_control') || t.gcode_state !== 'RUNNING'} onClick={() => control('/control/pause')}><Pause size={14} aria-hidden />Pause</button>}
             {busy && <button className="btn-danger" disabled={!can('print_control')} onClick={() => control('/control/stop')}><CircleStop size={14} aria-hidden />Stop</button>}
             {!busy && online && <><Link className="btn-primary" to="/upload"><Upload size={14} aria-hidden />Upload a file</Link><Link className="btn" to="/library"><Printer size={14} aria-hidden />Print from library</Link></>}
-            {!online && !sample && <Link className="btn-primary" to="/connectivity"><Cable size={14} aria-hidden />Connectivity</Link>}
+            {!online && <Link className="btn-primary" to="/connectivity"><Cable size={14} aria-hidden />Connectivity</Link>}
             <button className="btn" disabled={!can('light_control')} aria-pressed={!!t.light_on} onClick={() => control('/control/light', { on: !t.light_on })}>
               <Lightbulb size={14} className={t.light_on ? 'text-warning' : ''} aria-hidden />Light {t.light_on ? 'off' : 'on'}
             </button>
@@ -98,8 +97,34 @@ function Hero({ t, sample }: { t: Telemetry; sample: boolean }) {
   );
 }
 
+/** Shown until a printer (or the simulator) is set up. No readings are invented. */
+function Welcome() {
+  const { act } = useStore();
+  return (
+    <Page title="Welcome to A1 Studio" description="No printer is set up yet.">
+      <Card className="overflow-hidden">
+        <div className="grid items-center gap-6 lg:grid-cols-2">
+          <Printer3D t={null} online={false} className="mx-auto w-full max-w-md" />
+          <div className="space-y-4 text-[13px]">
+            <ol className="list-decimal space-y-1.5 pl-5 text-muted">
+              <li>On the A1 screen turn on <b>LAN Only Mode</b>, then <b>Developer Mode</b>.</li>
+              <li>Press <b>Set up my printer</b>, then <b>Find my printer</b>. It fills in the address and serial number.</li>
+              <li>Type the access code shown on the printer screen, and save.</li>
+            </ol>
+            <div className="flex flex-wrap gap-2">
+              <Link className="btn-primary" to="/settings"><Cable size={14} aria-hidden />Set up my printer</Link>
+              <button className="btn" onClick={() => act('/printer/simulator', {}, { success: 'Simulator connected' })}><FlaskConical size={14} aria-hidden />Start simulator</button>
+            </div>
+            <p className="text-muted">No printer handy? The simulator lets you try every button safely.</p>
+          </div>
+        </div>
+      </Card>
+    </Page>
+  );
+}
+
 export default function Dashboard() {
-  const { live, act } = useStore();
+  const { live } = useStore();
   const queue = useData<Queue>('/queue', 10000);
   const history = useData<PrintRecord[]>('/history?limit=6', 15000);
   const events = useData<AppEvent[]>('/events');
@@ -107,24 +132,14 @@ export default function Dashboard() {
   const status = live.status;
   if (!status) return <Page title="Dashboard"><Skeleton className="h-64" /><div className="grid gap-4 md:grid-cols-3"><Skeleton /><Skeleton /><Skeleton /></div></Page>;
 
-  // Sample readings only before any printer exists: a real one that drops out must look offline.
-  const sample = !status.configured;
-  const t = sample ? SAMPLE : status.telemetry;
-  const shown = sample ? <Badge tone="warning">Sample</Badge> : null;
-  const nozzleTrend = sample ? sampleTrend(220, 24) : (temps.data ?? []).slice(-90).map((r) => r.nozzle);
-  const bedTrend = sample ? sampleTrend(60, 24) : (temps.data ?? []).slice(-90).map((r) => r.bed);
+  if (!status.configured) return <Welcome />;
+  const t = status.telemetry;
+  const nozzleTrend = (temps.data ?? []).slice(-90).map((r) => r.nozzle);
+  const bedTrend = (temps.data ?? []).slice(-90).map((r) => r.bed);
   const pending = queue.data?.items.filter((i) => i.state !== 'done') ?? [];
 
   return (
-    <Page title="Dashboard" description={sample ? 'Showing sample data' : status.simulated ? 'Simulated printer' : `Connected through ${status.via.name}`}>
-      {sample && (
-        <Callout tone="warning" title="Sample data: no printer is connected" actions={<>
-          <button className="btn-primary" onClick={() => act('/printer/simulator', {}, { success: 'Simulator connected' })}><FlaskConical size={14} aria-hidden />Start simulator</button>
-          <Link className="btn" to="/settings">Set up printer</Link>
-        </>}>
-          The printer, temperatures, progress and spools below are invented to show the layout. Queue, history and activity are your real records.
-        </Callout>
-      )}
+    <Page title="Dashboard" description={status.simulated ? 'Simulated printer' : `Connected through ${status.via.name}`}>
       <PlateBanner />
       {status.telemetry.errors.map((e) => (
         <Callout key={e.code} tone="critical" title={`Printer error ${e.code}`} actions={e.url && !status.simulated ? <a className="btn" href={e.url} target="_blank" rel="noreferrer">Look it up</a> : undefined}>
@@ -133,22 +148,22 @@ export default function Dashboard() {
       ))}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-        <Hero t={t} sample={sample} />
+        <Hero t={t} />
         <Card title="Camera" actions={open('/monitoring', 'Monitoring')} className="flex flex-col [&>div]:flex-1">
-          {sample ? <Empty icon={Printer} title="No camera feed">A live view appears here when a printer is connected.</Empty> : <CameraView fill />}
+          <CameraView fill />
         </Card>
       </div>
 
-      {!sample && <QuickActions />}
+      <QuickActions />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)]">
-        <Card title="Temperatures" icon={Thermometer} actions={shown ?? open('/control', 'Set')}>
+        <Card title="Temperatures" icon={Thermometer} actions={open('/control', 'Set')}>
           <div className="grid grid-cols-2 gap-4">
             <Heater icon={Flame} label="Nozzle" actual={t.nozzle_temp} target={t.nozzle_target} color="var(--series-2)" trend={nozzleTrend} />
             <Heater icon={Thermometer} label="Bed" actual={t.bed_temp} target={t.bed_target} color="var(--series-1)" trend={bedTrend} />
           </div>
         </Card>
-        <Card title="Fans and speed" icon={Fan} actions={shown}>
+        <Card title="Fans and speed" icon={Fan}>
           <div className="space-y-3">
             {([['Part cooling', t.part_fan, 100, Fan], ['Hotend (automatic)', t.hotend_fan, 100, Fan], ['Speed', t.speed_percent, 166, Gauge]] as const).map(([label, amount, max, Icon]) => (
               <div key={label}>
@@ -158,7 +173,7 @@ export default function Dashboard() {
             ))}
           </div>
         </Card>
-        <Card title="Filament" icon={Layers} className="md:col-span-2 xl:col-span-1" actions={shown ?? open('/colour', 'Colour Studio')}>
+        <Card title="Filament" icon={Layers} className="md:col-span-2 xl:col-span-1" actions={open('/ams', 'AMS lite')}>
           {t.trays.length ? (
             <div className="flex flex-wrap justify-between gap-2">
               {t.trays.map((tray) => (
@@ -208,7 +223,7 @@ export default function Dashboard() {
             <Fact label="Link">{status.configured ? status.via.name : 'None'}</Fact>
             <Fact label="Gateway">{status.via.type === 'gateway' ? (status.via.online ? 'Online' : 'Offline') : 'Not in use'}</Fact>
             <Fact label="Firmware">{value(status.telemetry.firmware)}</Fact>
-            <Fact label="Nozzle">{value(t.nozzle_diameter, ' mm')}{sample && ' (sample)'}</Fact>
+            <Fact label="Nozzle">{value(t.nozzle_diameter, ' mm')}</Fact>
           </dl>
           <ul className="mt-2 space-y-1.5">
             {events.data?.slice(0, 4).map((e) => (

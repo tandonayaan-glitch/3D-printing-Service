@@ -31,3 +31,11 @@ export function orderSegments(tools: Toolpath['tools']): Segment[] {
 export function advance(progress: number, seconds: number, speed: number): number {
   return Math.min(1, Math.max(0, progress + (seconds * speed) / BASE_SECONDS));
 }
+
+/** The share of the segments printed once `layer` of `total` layers are done. */
+export function layerProgress(tools: Toolpath['tools'], layer: number, total: number): number {
+  const segments = orderSegments(tools);
+  if (!segments.length || total <= 0) return 0;
+  const limit = (segments[segments.length - 1].z * Math.min(layer, total)) / total + 1e-6;
+  return segments.filter((s) => s.z <= limit).length / segments.length;
+}

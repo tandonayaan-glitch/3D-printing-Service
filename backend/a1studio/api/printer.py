@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 
 from .. import gcode_safety
+from ..discovery import discover
 from ..errors import Refused
 from ..sync import sync_from_printer
 from ..printer.camera import FrameSource
@@ -153,6 +154,15 @@ def put_config(body: PrinterConfig, request: Request):
 @router.post("/printer/test")
 def test_config(body: PrinterConfig, request: Request):
     return services(request).test_connection(body.host, body.serial, body.access_code, body.verify_tls)
+
+
+@router.post("/printer/discover")
+def find_printers():
+    """Listen for printers announcing themselves. Sends nothing to the network."""
+    try:
+        return {"printers": discover()}
+    except OSError as exc:
+        raise Refused(f"Cannot listen for printers: {exc}") from None
 
 
 @router.post("/printer/simulator")

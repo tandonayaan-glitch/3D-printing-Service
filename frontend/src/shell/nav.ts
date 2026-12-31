@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
-  SlidersHorizontal, Terminal, Upload, Wrench, CircleDot, type LucideIcon,
+  SlidersHorizontal, Terminal, Upload, Wrench, CircleDot, Layers3, Video, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem { path: string; label: string; icon: LucideIcon; words?: string }
@@ -8,10 +8,12 @@ export const NAV: [string, NavItem[]][] = [
   ['Overview', [
     { path: '/', label: 'Dashboard', icon: LayoutDashboard, words: 'home status' },
     { path: '/monitoring', label: 'Monitoring', icon: Activity, words: 'camera temperature chart' },
+    { path: '/live', label: 'Live view', icon: Video, words: '3d camera watch' },
   ]],
   ['Printer', [
     { path: '/control', label: 'Controls', icon: SlidersHorizontal, words: 'temperature fan light speed calibration' },
     { path: '/movement', label: 'Motion', icon: Move3d, words: 'xyz jog home' },
+    { path: '/ams', label: 'AMS lite', icon: Layers3, words: 'colour slot spool load unload filament' },
     { path: '/filament', label: 'Filament', icon: Box, words: 'extruder load unload spool' },
     { path: '/nozzles', label: 'Nozzles', icon: CircleDot },
   ]],

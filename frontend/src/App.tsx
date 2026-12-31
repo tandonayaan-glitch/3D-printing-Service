@@ -10,11 +10,13 @@ import { StoreProvider, useStore } from './lib/store';
 import { ACCENTS, initTheme, setAccent, stored, toggleTheme, write } from './lib/theme';
 import type { AppEvent } from './lib/types';
 import { useData } from './lib/useData';
+import Ams from './pages/Ams';
 import Connectivity from './pages/Connectivity';
 import Console from './pages/Console';
 import Control from './pages/Control';
 import Dashboard from './pages/Dashboard';
 import Filament from './pages/Filament';
+import Live from './pages/Live';
 import LibraryPage from './pages/Files';
 import Maintenance from './pages/Maintenance';
 import Monitoring from './pages/Monitoring';
@@ -35,7 +37,7 @@ const ColorStudio = lazy(() => import('./pages/ColorStudio'));
 initTheme();
 
 const ROUTES: [string, React.ComponentType][] = [
-  ['/', Dashboard], ['/control', Control], ['/movement', Movement], ['/colour', ColorStudio], ['/upload', Upload], ['/queue', Queue],
+  ['/', Dashboard], ['/live', Live], ['/ams', Ams], ['/control', Control], ['/movement', Movement], ['/colour', ColorStudio], ['/upload', Upload], ['/queue', Queue],
   ['/library', LibraryPage], ['/nozzles', Nozzles], ['/filament', Filament], ['/monitoring', Monitoring], ['/recovery', Recovery],
   ['/history', History], ['/analytics', Analytics], ['/maintenance', Maintenance], ['/console', Console], ['/connectivity', Connectivity], ['/settings', Settings],
 ];

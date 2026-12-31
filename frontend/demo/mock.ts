@@ -71,7 +71,8 @@ function get(path: string): unknown {
     '/nozzles': () => ({ reported: { diameter: 0.4, material: 'stainless_steel' }, items: [{ id: 1, diameter: 0.4, material: 'stainless_steel', label: 'Stock', installed_at: now() - 4e6, active: 1, print_seconds: 410000, filament_g: 1850, notes: '' }] }),
     '/spools': () => [{ id: 1, name: 'PLA Green', material: 'PLA', color: '#2ba84a', total_g: 1000, used_g: 420, cost: null, active: 1, notes: '' }],
     '/maintenance': () => ({ print_hours: 114, items: [{ id: 1, task: 'Wash build plate with dish soap', interval_prints: 10, prints_since: 11, interval_hours: null, interval_days: 14, hours_since: 31, days_since: 9, notes: '', due: true }, { id: 2, task: 'Grease Z lead screws', interval_prints: null, prints_since: 48, interval_hours: 300, interval_days: 90, hours_since: 114, days_since: 40, notes: 'Bambu: every 3 months.', due: false }] }),
-    '/analytics': () => ({ totals: { total: 48, success: 44, failed: 3, cancelled: 1, unknown: 0, hours: 114.5, grams: 1850, success_rate: 93.6 },
+    '/analytics': () => ({ totals: { total: 48, success: 44, failed: 3, cancelled: 1, unknown: 0, hours: 114.5, grams: 1850, success_rate: 93.6, average_hours: 2.4, longest_hours: 9.5 },
+      weekdays: [7, 5, 8, 6, 9, 4, 9], problems: [{ name: 'Phone stand.gcode.3mf', state: 'failed', error: 'Demo: print failed', started_at: now() - 90000 }],
       weekly: [['W49', 18], ['W50', 31], ['W51', 26], ['W52', 39]].map(([period, hours]) => ({ period, hours, success: 11, failed: 1 })),
       monthly: [['2026-10', 36], ['2026-11', 51], ['2026-12', 67]].map(([period, hours]) => ({ period, hours, success: 15, failed: 1 })),
       top: [{ name: 'Cable clip', count: 22 }, { name: 'Planter pot', count: 6 }, { name: 'Phone stand', count: 3 }] }),
@@ -96,6 +97,7 @@ function post(path: string, body: Record<string, unknown>): boolean {
   else if (path === '/sim/action' && (body.action === 'finish' || body.action === 'fail')) Object.assign(t, { gcode_state: body.action === 'finish' ? 'FINISH' : 'FAILED', busy: false, progress: 100 });
   else if (path === '/control/preheat') { t.nozzle_target = t.nozzle_temp = body.material === 'PLA' ? 220 : 250; t.bed_target = t.bed_temp = 60; }
   else if (path === '/control/cooldown') { t.nozzle_target = t.bed_target = t.part_fan = 0; }
+  else if (path === '/filament/change') t.active_tray = body.load ? Number(body.tray_id) : 255;
   else if (['/printer/sync', '/motion/park', '/filament/ams-action', '/filament/read-tag', '/filament/ams-settings', '/control/option'].includes(path)) return true;
   else if (path === '/control/light') t.light_on = Boolean(body.on);
   else if (path === '/control/speed-level') {

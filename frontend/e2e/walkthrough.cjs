@@ -7,7 +7,7 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:8768';
 const shots = process.argv[3] || 'shots';
-const PAGES = [['/', 'Dashboard'], ['/monitoring', 'Monitoring'], ['/control', 'Printer Control'], ['/movement', 'XYZ Movement'], ['/filament', 'Extruder & Filament'],
+const PAGES = [['/', 'Dashboard'], ['/live', 'Live view'], ['/ams', 'AMS lite'], ['/monitoring', 'Monitoring'], ['/control', 'Printer Control'], ['/movement', 'XYZ Movement'], ['/filament', 'Extruder & Filament'],
   ['/nozzles', 'Nozzle Management'], ['/colour', 'Colour Studio'], ['/library', 'Library'], ['/upload', 'Prepare / Upload'], ['/queue', 'Print Queue'],
   ['/history', 'Print History'], ['/analytics', 'Analytics'], ['/recovery', 'Smart Recovery'], ['/maintenance', 'Maintenance'],
   ['/connectivity', 'Printer Connectivity'], ['/console', 'Advanced Console'], ['/settings', 'Settings']];
@@ -37,9 +37,9 @@ const PAGES = [['/', 'Dashboard'], ['/monitoring', 'Monitoring'], ['/control', '
   await page.getByLabel('Password (10+ characters)').fill('correct-horse-battery');
   await page.getByLabel('Repeat password').fill('correct-horse-battery');
   await button('Create account').click();
-  await page.getByText('Sample data: no printer is connected').waitFor();
-  if (await button('Light off').isEnabled().catch(() => false)) throw new Error('a control is enabled on sample data');
-  await shot('01-dashboard-sample'); ok('disconnected dashboard shows labelled sample data with controls disabled');
+  await page.getByRole('heading', { name: 'Welcome to A1 Studio' }).waitFor();
+  if (await button('Preheat PLA').count()) throw new Error('controls shown before a printer is set up');
+  await shot('01-welcome'); ok('new install shows the set-up steps and no made-up readings');
 
   await button('Start simulator').click();
   await page.getByText('SIMULATION', { exact: true }).waitFor(); ok('simulator connected and labelled');
@@ -107,6 +107,16 @@ const PAGES = [['/', 'Dashboard'], ['/monitoring', 'Monitoring'], ['/control', '
   await go('/control'); await button('Preheat PLA').click(); await dialogYes(); await page.getByText('Preheating for PLA').waitFor();
   await button('Cool down').click(); await page.getByText('Heaters and fan off').waitFor(); ok('preheat (confirmed) and cool down');
   await go('/colour'); await page.getByRole('tab', { name: 'AMS lite' }).click(); await shot('10b-ams-lite');
+  await go('/ams'); await page.getByText(/is loaded|Nothing is loaded/).first().waitFor();
+  await button('Load').first().click(); await dialogYes(); await page.getByText('Loading on printer').first().waitFor();
+  await page.getByText(/Slot \d is loaded/).waitFor(); await shot('12-ams');
+  await button('Unload').first().click(); await dialogYes(); await page.getByText('Nothing is loaded').waitFor(); ok('AMS page loads and unloads a slot');
+  await button('Scenarios').click(); await button('Run every control once').click(); await page.getByText(/(\d+) of \1 passed/).waitFor({ timeout: 30000 }); ok('self-test passes');
+  await button('Start the sample print').click(); await page.getByRole('button', { name: 'Close simulator' }).click();
+  await go('/live'); await page.getByText('Your sliced file, drawn to the reported layer').waitFor(); await page.waitForTimeout(2500); await shot('13-live'); ok('live view follows the job file');
+  await button('Stop print').click(); await dialogYes(); await page.getByRole('button', { name: 'Stop print' }).waitFor({ state: 'detached' });
+  await go('/settings'); await button('Find my printer').click(); await page.getByText('Nothing heard').waitFor({ timeout: 20000 }); ok('printer search reports when nothing answers');
+  await go('/colour'); await page.getByRole('tab', { name: 'AMS lite' }).click();
   await page.getByRole('button', { name: 'Set colour' }).first().click(); await button('Purple').click();
   await button('Save to printer').click(); await page.getByText('Saved to printer').waitFor(); ok('slot colour saved');
 

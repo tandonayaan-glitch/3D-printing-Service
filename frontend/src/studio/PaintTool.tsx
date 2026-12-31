@@ -401,7 +401,9 @@ export default function PaintTool() {
           <button className="btn-primary w-full" onClick={savePainted}><Download size={14} aria-hidden />Save painted 3MF</button>
           <button className="btn mt-1.5 w-full" onClick={() => view.current?.renderer.domElement.toBlob((b) => b && save(b, `${stem}.png`))}><Camera size={14} aria-hidden />Save picture</button>
           <ul className="mt-3 space-y-1 text-[13px]">
-            {info.used.map((s) => <li key={s} className="flex items-center gap-2"><i className="h-3 w-3 rounded-full border border-line-strong" style={{ background: palette[s] }} />Filament {s + 1}: {colourName(palette[s] ?? '#000000')}</li>)}
+            {info.used.map((s) => <li key={s} className="flex items-center gap-2"><i className="h-3 w-3 rounded-full border border-line-strong" style={{ background: palette[s] }} /><span className="min-w-0 flex-1">Filament {s + 1}: {colourName(palette[s] ?? '#000000')}</span>
+              {s !== active && <button className="btn-ghost !h-6 !px-2 !text-xs" title={`Repaint everything in filament ${s + 1} with filament ${active + 1}`}
+                onClick={() => edit((p) => p.forEach((value, i) => { if (value === s) p[i] = active; }))}>→ {active + 1}</button>}</li>)}
           </ul>
           <p className="mt-2 text-xs text-muted">
             {info.fromFile ? 'Saving keeps your file’s objects, plates and settings and changes only the paint. ' : ''}

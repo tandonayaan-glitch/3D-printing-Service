@@ -41,6 +41,11 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 
 ## What it does
 
+- **AMS lite:** choose colours, load and unload each slot, spool left (tagged spools),
+  auto refill and tag reading.
+- **Live view:** camera beside a 3D view drawn from your sliced file.
+- **Find my printer:** fills in the address and serial number.
+- **What to buy or install:** [needed/needed.md](needed/needed.md).
 - **Dashboard:** 3D view of the printer and AMS lite (drag to turn), progress and finish time, temperatures with
   history, fans, spools, camera, queue, recent prints, connection. While nothing
   is connected it shows clearly labelled sample data with controls disabled.

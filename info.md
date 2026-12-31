@@ -35,6 +35,9 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 | 3D printer and AMS lite models (`printerModel.ts`) | Looked at in headless Chromium (software WebGL), dark, light, phone; not on a real GPU or phone |
 | Messages: one confirmation with ×count; errors and warnings separate | Browser check in the demo |
 | Sync, preheat/cool down, park moves, AMS controls (`sync.py`, `control.py`) | Simulator; commands unverified on hardware |
+| AMS lite page, live view (`pages/Ams.tsx`, `pages/Live.tsx`) | Browser walkthrough on the simulator |
+| Printer search (`discovery.py`, UDP 2021) | Unit tests with a local packet; **not tried with a real A1** |
+| Self-test of every control (`selftest.py`) | Automated tests and walkthrough |
 | Linux gateway | Installed, paired and driven on x86 with a simulated printer |
 | Termux gateway | Same agent; installer never run on Android |
 | ESP32-S3 | Compiles (IDF 5.4); allowlist host-tested; never run |
@@ -43,11 +46,11 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` on Windows 11, Python 3.12 (no `CJSON_DIR`) | 207 passed, 2 ESP32 skipped |
-| `npm test` (vitest) | 17 passed |
+| `pytest` (Linux, with `CJSON_DIR`) | 221 passed |
+| `npm test` (vitest) | 18 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
-| `tools/e2e.sh` (Linux run; not repeated on Windows) | all workflows OK, 0 layout problems, 0 page errors, 0 external requests |
+| `tools/e2e.sh` (Linux; not on Windows) | all workflows OK, 0 layout problems, 0 page errors, 0 external requests |
 | `tools/verify_with_bambu_studio.sh` | painted project sliced in two colours and read back |
 | `idf.py build` (ESP32-S3) | built, no warnings |
 | `npm audit`, `pip-audit` | no known vulnerabilities |
@@ -109,8 +112,8 @@ gateways use `/api/gateway/v1/*` with tokens.
 9. Recovery never re-sends a print; auto-resume needs the setting AND an
    approved code, never for hardware, filament or deliberate pauses.
 10. A job queued in the simulator never runs on hardware, and the reverse. The
-    sample file is refused for any real link. Sample dashboard readings appear
-    only when no printer has ever been set up.
+    sample file is refused for any real link. No made-up readings are shown
+    outside the simulator.
 
 ## D. History
 
@@ -181,6 +184,11 @@ gateways use `/api/gateway/v1/*` with tokens.
 15. Maintenance reminders can count real prints: plate wash every 10, nozzle
     check every 30. Lead screws every 90 days is Bambu's figure; the rest are
     our estimates.
+
+16. AMS lite and Live view pages, printer search, self-test, fuller analytics,
+    more simulator scenarios, `needed/needed.md`. Removed the sample dashboard.
+    The paint tool edits colours in the 3MF, not G-code: the slicer makes G-code
+    on the owner's computer, so no cloud server is needed.
 
 ## Owner preferences and decisions
 

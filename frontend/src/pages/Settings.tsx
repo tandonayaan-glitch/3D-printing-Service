@@ -1,4 +1,4 @@
-import { Check, Folder, SunMoon, Wrench, X } from 'lucide-react';
+import { Check, Folder, Radar, SunMoon, Wrench, X } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, Empty, Page, Segmented } from '../components/ui';
@@ -23,6 +23,17 @@ function Connection() {
     setForm((f) => ({ ...f, host: config.data!.host, serial: config.data!.serial, verify_tls: config.data!.verify_tls }));
   }
   const body = () => ({ ...form, access_code: form.access_code || null });
+  const [found, setFound] = useState<{ serial: string; host: string; name: string; model: string }[] | null>(null);
+  const [looking, setLooking] = useState(false);
+  const find = async () => {
+    setLooking(true); setFound(null);
+    try {
+      const { printers } = await api<{ printers: NonNullable<typeof found> }>('POST', '/printer/discover');
+      setFound(printers);
+      if (printers.length === 1) setForm((f) => ({ ...f, host: printers[0].host, serial: printers[0].serial }));
+    } catch (e) { toast((e as Error).message, 'error'); }
+    setLooking(false);
+  };
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (await act('/printer/config', body(), { method: 'PUT', success: 'Saved; connecting' })) { setForm({ ...form, access_code: '' }); config.reload(); }
@@ -37,8 +48,17 @@ function Connection() {
     <Card title="Printer connection">
       <ol className="mb-3 list-decimal pl-5 text-sm text-muted">
         <li>On the A1 screen: Settings → LAN Only Mode on, then Developer Mode on.</li>
-        <li>Note the IP address and access code shown there, and the serial number.</li>
+        <li>Press Find my printer, then type the access code shown on that screen.</li>
       </ol>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
+        <button type="button" className="btn-primary" disabled={looking} onClick={find}><Radar size={14} className={looking ? 'animate-spin' : ''} aria-hidden />{looking ? 'Listening…' : 'Find my printer'}</button>
+        {found?.map((p) => (
+          <button type="button" key={p.serial} className="btn" onClick={() => setForm((f) => ({ ...f, host: p.host, serial: p.serial }))}>
+            Use {p.name || p.model || p.serial} ({p.host})
+          </button>
+        ))}
+        {found && !found.length && <span className="text-muted">Nothing heard. Check the printer is on and on the same network, or type the details below.</span>}
+      </div>
       <form onSubmit={save} className="flex flex-wrap items-end gap-2 text-[13px]">
         <label>IP address<input className="field block" required value={form.host} onChange={(e) => setForm({ ...form, host: e.target.value })} placeholder="192.168.1.50" /></label>
         <label>Serial number<input className="field block" required value={form.serial} onChange={(e) => setForm({ ...form, serial: e.target.value })} /></label>

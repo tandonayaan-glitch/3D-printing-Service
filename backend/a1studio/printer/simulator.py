@@ -99,7 +99,7 @@ class SimulatedPrinter:
             "lights_report": [{"node": "chamber_light", "mode": "on"}],
             "ams": {"ams": [{"id": "0", "tray": [
                 {"id": str(i), "tray_type": material, "tray_color": color,
-                 "nozzle_temp_min": "190", "nozzle_temp_max": "240"}
+                 "nozzle_temp_min": "190", "nozzle_temp_max": "240", "remain": 100 - 20 * i}
                 for i, (material, color) in enumerate((("PLA", "E63946FF"), ("PLA", "1D4ED8FF"),
                                                        ("PLA", "FFD60AFF"), ("PETG", "F8FAFCFF")))
             ]}], "tray_now": "254"},
@@ -189,6 +189,19 @@ class SimulatedPrinter:
             with self._lock:
                 self._end("FINISH")
                 data.update(mc_percent=100, layer_num=data["total_layer_num"], print_error=0)
+        elif action == "swap_spools":
+            need(not printing, "Stop the print first")
+            trays = data["ams"]["ams"][0]["tray"]
+            colours = [tray["tray_color"] for tray in trays]
+            for tray, colour in zip(trays, colours[1:] + colours[:1]):
+                tray["tray_color"] = colour
+        elif action == "empty_slot":
+            need(not printing, "Stop the print first")
+            data["ams"]["ams"][0]["tray"][3].update(tray_type="", tray_color="", remain=-1)
+        elif action == "weak_wifi":
+            data["wifi_signal"] = "-86dBm"
+        elif action == "remove_sd":
+            data["sdcard"] = not data["sdcard"]
         elif action == "clear_errors":
             with self._lock:
                 data.update(print_error=0, hms=[])

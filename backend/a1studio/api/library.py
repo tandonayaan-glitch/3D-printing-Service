@@ -307,4 +307,16 @@ def analytics(request: Request, simulated: bool = False):
         "SELECT COALESCE(f.name, p.name) AS name, COUNT(*) AS count FROM prints p "
         "LEFT JOIN files f ON f.id=p.file_id WHERE p.simulated=? GROUP BY 1 "
         "ORDER BY count DESC, name LIMIT 8", flag)
-    return {"totals": totals, **grouped, "top": top}
+    lengths = s.db.row(
+        "SELECT AVG(duration_s)/3600.0 AS average, MAX(duration_s)/3600.0 AS longest FROM prints "
+        "WHERE simulated=? AND state='success'", flag)
+    weekday = s.db.all(
+        "SELECT CAST(strftime('%w', started_at, 'unixepoch', 'localtime') AS INTEGER) AS day, COUNT(*) AS count "
+        "FROM prints WHERE simulated=? GROUP BY day", flag)
+    problems = s.db.all(
+        "SELECT name, state, error, started_at FROM prints WHERE simulated=? "
+        "AND state IN ('failed','unknown','cancelled') ORDER BY started_at DESC LIMIT 6", flag)
+    totals["average_hours"], totals["longest_hours"] = lengths["average"], lengths["longest"]
+    days = {row["day"]: row["count"] for row in weekday}
+    return {"totals": totals, **grouped, "top": top, "problems": problems,
+            "weekdays": [days.get(day, 0) for day in range(7)]}

@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
 
-from .. import sample
+from .. import sample, selftest
 from ..errors import Refused
 from ..printer.simulator import SimulatedPrinter
 from .deps import Body, require_auth, services
@@ -16,7 +16,8 @@ from .deps import Body, require_auth, services
 router = APIRouter(prefix="/api/sim", tags=["simulator"], dependencies=[Depends(require_auth)])
 
 Action = Literal["disconnect", "reconnect", "power_cut", "restore_power", "resume_on_screen", "filament_runout",
-                 "nozzle_clog", "fail", "finish", "clear_errors", "gateway_drop", "gateway_restore"]
+                 "nozzle_clog", "fail", "finish", "clear_errors", "gateway_drop", "gateway_restore",
+                 "swap_spools", "empty_slot", "weak_wifi", "remove_sd"]
 
 
 class Scenario(Body):
@@ -82,3 +83,9 @@ def start_sample(request: Request):
     print_id = services(request).jobs.start(
         record["id"], 1, {"use_ams": True, "ams_mapping": [0, 1]}, plate_confirmed=True, accept_warnings=True)
     return {"print_id": print_id}
+
+
+@router.post("/selftest")
+def self_test():
+    """Exercise every control on a private simulated printer. Touches nothing else."""
+    return selftest.run()

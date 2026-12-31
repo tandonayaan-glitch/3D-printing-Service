@@ -73,6 +73,10 @@ Add `--lan` only if another device (or a gateway) must reach it.
 - [ ] Preheat PLA, then Cool down
 - [ ] After homing: Head up, Centre, Bed forward, with an empty plate
 
+- [ ] Settings → **Find my printer** fills in the right address and serial
+- [ ] AMS lite page: Load then Unload one slot, watching the printer
+- [ ] "% left" on a tagged spool matches the printer screen
+
 ## 7. Printing
 - [ ] Upload a small real Bambu Studio export; check thumbnail, time, weight, nozzle
 - [ ] Colour Studio → Print preview shows its toolpaths

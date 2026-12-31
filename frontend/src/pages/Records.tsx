@@ -60,8 +60,9 @@ export function History() {
 
 interface Period { period: string; success: number; failed: number; hours: number }
 interface Stats {
-  totals: { total: number; success: number; failed: number; cancelled: number; unknown: number; hours: number; grams: number; success_rate: number | null };
+  totals: { average_hours?: number | null; longest_hours?: number | null; total: number; success: number; failed: number; cancelled: number; unknown: number; hours: number; grams: number; success_rate: number | null };
   weekly: Period[]; monthly: Period[]; top: { name: string; count: number }[];
+  weekdays?: number[]; problems?: { name: string; state: string; error: string | null; started_at: number }[];
 }
 
 const hours = (rows: Period[] = []) => rows.map((p) => ({ label: p.period, amount: p.hours, note: `${p.hours.toFixed(1)} h · ${p.success} successful, ${p.failed} failed` }));
@@ -98,6 +99,30 @@ export function Analytics() {
             <Card title="Printing hours by week"><BarChart label="Printing hours by week" unit="h" rows={hours(data.weekly)} /></Card>
             <Card title="Printing hours by month"><BarChart label="Printing hours by month" unit="h" rows={hours(data.monthly)} /></Card>
           </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card title="Print length">
+              <div className="grid grid-cols-2 gap-3">
+                <Stat label="Average" value={s.average_hours == null ? '—' : duration(s.average_hours * 3600)} sub="successful prints" />
+                <Stat label="Longest" value={s.longest_hours == null ? '—' : duration(s.longest_hours * 3600)} sub="successful prints" />
+              </div>
+            </Card>
+            <Card title="Prints by weekday">
+              <BarChart label="Prints by weekday" unit="" rows={(data.weekdays ?? []).map((count, i) => ({ label: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i], amount: count, note: `${count} prints` }))} />
+            </Card>
+          </div>
+          {!!data.problems?.length && (
+            <Card title="Recent problems">
+              <ul className="divide-rows text-[13px]">
+                {data.problems.map((p, i) => (
+                  <li key={i} className="flex flex-wrap items-center gap-2 py-1.5">
+                    <Result state={p.state} />
+                    <span className="min-w-0 flex-1 truncate">{jobName(p.name)}{p.error && <span className="text-muted"> · {p.error}</span>}</span>
+                    <span className="text-xs text-muted">{when(p.started_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card title="Most printed">
             <ul className="space-y-2 text-[13px]">
               {top.map((t) => (

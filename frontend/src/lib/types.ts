@@ -1,6 +1,8 @@
 export interface Tray {
   id: number; label: string; material: string | null; name: string | null; color: string | null;
   nozzle_min: number | null; nozzle_max: number | null;
+  /** Percent left on a tagged spool; null when the printer cannot know. */
+  remain?: number | null;
 }
 export interface Telemetry {
   updated_at: number | null; firmware: string | null; gcode_state: string | null; busy: boolean;
@@ -33,7 +35,7 @@ export interface Plate {
   filaments: { id: number; material: string | null; color: string | null; used_g: number | null }[];
 }
 export interface PrintRecord {
-  id: number; name: string; state: string; source: string; simulated: number; started_at: number;
+  id: number; file_id: number | null; name: string; state: string; source: string; simulated: number; started_at: number;
   duration_s: number | null; filament_g: number | null; error: string | null; plate: number | null;
 }
 export interface LibraryFile {

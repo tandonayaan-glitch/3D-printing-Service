@@ -1,6 +1,6 @@
 # Catching up: what changed, and how to continue
 
-Written 2027-01-01. Read this, then [info.md](info.md). If they disagree with the
+Written 2027-01-01, updated since. Read this, then [info.md](info.md). If they disagree with the
 code, the code wins.
 
 ## Prompt for a new chat
@@ -17,6 +17,17 @@ My real printer is not connected yet: do not heat, move or print on it without
 my permission. Do not touch my other projects (especially gocricket). The repo
 is public: never commit passwords, keys, email addresses or the data/ folder.
 ```
+
+## Latest (AMS page, live view, printer search)
+
+- New **AMS lite** and **Live view** pages; grouped Quick actions.
+- **Find my printer** (listens on UDP 2021). Not tried with a real A1.
+- Made-up dashboard readings are gone: a new install shows set-up steps.
+- Simulator: more scenarios and **Run every control once** (self-test on a
+  private virtual printer).
+- Analytics: average and longest print, weekdays, recent problems.
+- `needed/needed.md` lists what to buy and install.
+- The public `gh-pages` demo was **not** updated.
 
 ## Where things are
 
@@ -83,8 +94,8 @@ cd backend; ..\.venv\Scripts\python.exe -m pytest
 cd frontend; npm run check
 ```
 
-Last results: 207 backend tests passed and 2 skipped (ESP32, needs a C
-compiler); 17 frontend tests passed. `tools/e2e.sh` was not run on Windows.
+Last results (Linux): 221 backend tests passed, 18 frontend tests passed,
+`tools/e2e.sh` passed. The newest changes have not been run on Windows.
 
 The demo does not update itself: run `python frontend/demo/build.py`, then put
 `frontend/demo/dist/a1-studio-demo.html` on `gh-pages` as `index.html`.

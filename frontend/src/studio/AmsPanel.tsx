@@ -1,7 +1,8 @@
+import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react';
 import { useState } from 'react';
 import { AmsActions } from '../components/AmsActions';
 import { Printer3D } from '../components/Printer3D';
-import { Card, Empty, Unavailable, useCan } from '../components/ui';
+import { Card, Empty, Progress, Unavailable, useCan } from '../components/ui';
 import { useStore } from '../lib/store';
 import type { Tray } from '../lib/types';
 import { useData } from '../lib/useData';
@@ -26,12 +27,28 @@ export default function AmsPanel() {
     setDraft({ material: tray.material && materials.data?.some((m) => m.name === tray.material) ? tray.material : 'PLA', color: tray.color ?? '#2BA84A' });
   };
   const chosen = trays.find((x) => x.id === editing);
+  const loaded = trays.find((x) => x.id === t?.active_tray);
+  /** Halfway through the spool's printing range, which is what a change needs. */
+  const changeTemperature = (tray: Tray) => Math.round(((tray.nozzle_min ?? 190) + (tray.nozzle_max ?? 240)) / 2);
+  const change = (load: boolean, tray: Tray) => act('/filament/change', { load, tray_id: tray.id, temperature: changeTemperature(tray) },
+    { success: load ? 'Loading on printer' : 'Unloading on printer', idempotent: true });
+  const locked = !can('filament_change') || busy;
   const temperature = materials.data?.find((m) => m.name === draft.material);
 
   return (
     <div className="space-y-5">
       <Unavailable names={['filament_change']} />
       {busy && <p className="tile text-sm text-warning">Slot colours and loading are locked while a print is running.</p>}
+      {!!trays.length && (
+        <div className="card flex flex-wrap items-center gap-3 !py-3 text-[13px]">
+          <span className="size-6 rounded-full border border-line" style={{ background: loaded?.color ?? 'transparent' }} />
+          <span className="min-w-0 flex-1">
+            <b className="block">{loaded ? `${loaded.id === 254 ? 'External spool' : `Slot ${(loaded.id % 4) + 1}`} is loaded` : 'Nothing is loaded'}</b>
+            <span className="text-xs text-muted">{loaded ? `${loaded.material ?? 'material not set'} · changes at ${changeTemperature(loaded)} °C` : 'Press Load on a slot below.'}</span>
+          </span>
+          <button className="btn" disabled={locked || !loaded} onClick={() => loaded && change(false, loaded)}><ArrowUpFromLine size={14} aria-hidden />Unload</button>
+        </div>
+      )}
       {trays.some((x) => x.id !== 254) && (
         <Card title="AMS lite" description={busy ? 'Locked while printing' : 'Click a spool to set its colour'}>
           <Printer3D view="ams" t={t} online className="mx-auto w-full max-w-sm" onPick={can('filament_change') && !busy ? edit : undefined} />
@@ -52,8 +69,11 @@ export default function AmsPanel() {
             <Spool color={tray.color} />
             <div className="font-semibold">{tray.material ?? 'Not set'}</div>
             <div className="text-xs text-muted">{tray.color ? colourName(tray.color) : 'no colour'}{t?.active_tray === tray.id && ' · loaded'}</div>
+            {tray.remain != null && <div className="w-full text-xs text-muted"><Progress label={`Slot ${(tray.id % 4) + 1} filament left`} percent={tray.remain} />{tray.remain}% left</div>}
             <button className="btn-primary w-full" disabled={!can('filament_change') || busy} onClick={() => edit(tray)}>Set colour</button>
-            <button className="btn w-full" disabled={!can('filament_change') || busy} onClick={() => act('/filament/change', { load: true, tray_id: tray.id, temperature: Math.round(((tray.nozzle_min ?? 190) + (tray.nozzle_max ?? 240)) / 2) }, { success: 'Loading on printer', idempotent: true })}>Load</button>
+            {t?.active_tray === tray.id
+              ? <button className="btn w-full" disabled={locked} onClick={() => change(false, tray)}><ArrowUpFromLine size={14} aria-hidden />Unload</button>
+              : <button className="btn w-full" disabled={locked || !tray.material} title={tray.material ? undefined : 'Set the material first'} onClick={() => change(true, tray)}><ArrowDownToLine size={14} aria-hidden />Load</button>}
           </div>
         ))}
       </div>
