@@ -1,4 +1,4 @@
-import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge, Layers, ListOrdered, Pause, Play, Printer, Thermometer, Upload, X, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge, Layers, ListOrdered, Pause, Play, Printer, Thermometer, Upload, X, type LucideIcon, ChevronDown } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
@@ -11,6 +11,7 @@ import { duration, jobName, value, when } from '../lib/format';
 import type { PreviewState } from '../lib/playback';
 import { useStore } from '../lib/store';
 import type { AppEvent, PrintRecord, Queue, Telemetry } from '../lib/types';
+import { stored, write } from '../lib/theme';
 import { useData } from '../lib/useData';
 import { Spool } from '../studio/Spool';
 
@@ -136,6 +137,7 @@ export default function Dashboard() {
   const events = useData<AppEvent[]>('/events');
   const temps = useData<Sample[]>('/temperatures?minutes=15', 5000);
   const status = live.status;
+  const [more, setMore] = useState(() => !!stored('dashboard-more'));
   if (!status) return <Page title="Dashboard"><Skeleton className="h-64" /><div className="grid gap-4 md:grid-cols-3"><Skeleton /><Skeleton /><Skeleton /></div></Page>;
 
   if (!status.configured) return <Welcome />;
@@ -160,43 +162,13 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      <DashboardTiles simulated={!!live.status?.simulated} />
-
-      <QuickActions printButtons={false} />
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)]">
+      <div className="grid gap-4 md:grid-cols-2">
         <Card title="Temperatures" icon={Thermometer} actions={open('/control', 'Set')}>
           <div className="grid grid-cols-2 gap-4">
             <Heater icon={Flame} label="Nozzle" actual={t.nozzle_temp} target={t.nozzle_target} color="var(--series-2)" trend={nozzleTrend} />
             <Heater icon={Thermometer} label="Bed" actual={t.bed_temp} target={t.bed_target} color="var(--series-1)" trend={bedTrend} />
           </div>
         </Card>
-        <Card title="Fans and speed" icon={Fan}>
-          <div className="space-y-3">
-            {([['Part cooling', t.part_fan, 100, Fan], ['Hotend (automatic)', t.hotend_fan, 100, Fan], ['Speed', t.speed_percent, 166, Gauge]] as const).map(([label, amount, max, Icon]) => (
-              <div key={label}>
-                <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 text-muted"><Icon size={13} aria-hidden />{label}</span><b className="tabular-nums">{value(amount, '%')}</b></div>
-                <Progress label={label} percent={((amount ?? 0) / max) * 100} />
-              </div>
-            ))}
-          </div>
-        </Card>
-        <Card title="Filament" icon={Layers} className="md:col-span-2 xl:col-span-1" actions={open('/ams', 'AMS lite')}>
-          {t.trays.length ? (
-            <div className="flex flex-wrap justify-between gap-2">
-              {t.trays.map((tray) => (
-                <div key={tray.id} className={`min-w-14 flex-1 rounded-lg border p-2 text-center ${t.active_tray === tray.id ? 'border-accent bg-accent/10' : 'border-transparent'}`}>
-                  <div className="flex justify-center"><Spool color={tray.color} size={44} /></div>
-                  <div className="mt-1 text-xs font-medium">{tray.material ?? 'Empty'}</div>
-                  <div className="text-[10px] text-muted">{t.active_tray === tray.id ? 'In use' : tray.id === 254 ? 'External' : `Slot ${(tray.id % 4) + 1}`}</div>
-                </div>
-              ))}
-            </div>
-          ) : <Empty>The printer has not reported any spools.</Empty>}
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Card title="Up next" icon={ListOrdered} actions={<>{queue.data && <Badge tone={queue.data.paused ? 'warning' : 'good'}>{queue.data.paused ? 'Paused' : 'Running'}</Badge>}{open('/queue', 'Queue')}</>}>
           {pending.length ? (
             <ul className="divide-rows">
@@ -209,6 +181,39 @@ export default function Dashboard() {
               ))}
             </ul>
           ) : <Empty icon={ListOrdered} title="Queue is empty" action={<Link className="btn" to="/library">Add from library</Link>} />}
+        </Card>
+      </div>
+
+      <button className="btn w-full" aria-expanded={more} onClick={() => { write('dashboard-more', more ? '' : '1'); setMore(!more); }}>
+        <ChevronDown size={14} className={more ? 'rotate-180' : ''} aria-hidden />{more ? 'Show less' : 'More: quick actions, totals, filament, history'}
+      </button>
+      {more && (
+        <>
+          <QuickActions printButtons={false} />
+          <DashboardTiles simulated={!!live.status?.simulated} />
+          <div className="grid gap-4 md:grid-cols-2">
+        <Card title="Fans and speed" icon={Fan}>
+          <div className="space-y-3">
+            {([['Part cooling', t.part_fan, 100, Fan], ['Hotend (automatic)', t.hotend_fan, 100, Fan], ['Speed', t.speed_percent, 166, Gauge]] as const).map(([label, amount, max, Icon]) => (
+              <div key={label}>
+                <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center gap-1.5 text-muted"><Icon size={13} aria-hidden />{label}</span><b className="tabular-nums">{value(amount, '%')}</b></div>
+                <Progress label={label} percent={((amount ?? 0) / max) * 100} />
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card title="Filament" icon={Layers} actions={open('/ams', 'AMS lite')}>
+          {t.trays.length ? (
+            <div className="flex flex-wrap justify-between gap-2">
+              {t.trays.map((tray) => (
+                <div key={tray.id} className={`min-w-14 flex-1 rounded-lg border p-2 text-center ${t.active_tray === tray.id ? 'border-accent bg-accent/10' : 'border-transparent'}`}>
+                  <div className="flex justify-center"><Spool color={tray.color} size={44} /></div>
+                  <div className="mt-1 text-xs font-medium">{tray.material ?? 'Empty'}</div>
+                  <div className="text-[10px] text-muted">{t.active_tray === tray.id ? 'In use' : tray.id === 254 ? 'External' : `Slot ${(tray.id % 4) + 1}`}</div>
+                </div>
+              ))}
+            </div>
+          ) : <Empty>The printer has not reported any spools.</Empty>}
         </Card>
         <Card title="Recent prints" icon={Printer} actions={open('/history', 'History')}>
           {history.data?.length ? (
@@ -226,7 +231,7 @@ export default function Dashboard() {
             </ul>
           ) : <Empty icon={Printer} title="Nothing printed yet">Finished prints are listed here.</Empty>}
         </Card>
-        <Card title="Connection and activity" icon={Cable} className="md:col-span-2 xl:col-span-1" actions={open('/connectivity', 'Manage')}>
+        <Card title="Connection and activity" icon={Cable} className="md:col-span-2" actions={open('/connectivity', 'Manage')}>
           <dl className="grid grid-cols-2 gap-3 border-b border-line pb-3">
             <Fact label="Link">{status.configured ? status.via.name : 'None'}</Fact>
             <Fact label="Gateway">{status.via.type === 'gateway' ? (status.via.online ? 'Online' : 'Offline') : 'Not in use'}</Fact>
@@ -240,7 +245,9 @@ export default function Dashboard() {
             {events.data && !events.data.length && <li className="text-xs text-muted">No activity yet.</li>}
           </ul>
         </Card>
-      </div>
+          </div>
+        </>
+      )}
     </Page>
   );
 }

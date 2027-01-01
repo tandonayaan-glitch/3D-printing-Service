@@ -66,7 +66,7 @@ function get(path: string): unknown {
     '/auth/attempts': () => ({ devices: [], recent: [] }),
     '/auth/sessions': () => [{ created_at: now() - 3600, last_seen: now(), current: true }],
     '/queue': () => ({ paused: queuePaused, reason: queuePaused ? 'Paused by you' : null, plate_clear: plateClear, items: queue, active: 1, next: 1,
-      remaining_seconds: 42600, remaining_grams: 234, has_unlimited: true, estimate_incomplete: false }),
+      remaining_seconds: 2 * 9180 + 10 * 1500 + (t.remaining_min ?? 0) * 60, remaining_grams: 234, has_unlimited: true, estimate_incomplete: false }),
     '/files': () => ({ files, folders: [] }), '/history': () => prints, '/temperatures': temps, '/presets': () => [],
     '/events': () => [{ id: 2, ts: now() - 900, kind: 'print', level: 'info', message: 'Sent Planter pot to the printer' }],
     '/motion/history': () => ({ busy_seconds: 0, items: history, position: { ...at } }),
