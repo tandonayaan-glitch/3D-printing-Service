@@ -30,7 +30,7 @@ import Settings from './pages/Settings';
 import Setup from './pages/Setup';
 import Upload from './pages/Upload';
 import { CommandMenu } from './shell/CommandMenu';
-import { ITEMS, NAV } from './shell/nav';
+import { HUES, ITEMS, NAV } from './shell/nav';
 import { SimPanel } from './shell/SimPanel';
 
 // The 3D tools are large, so they load only when opened.
@@ -260,13 +260,13 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
           {NAV.map(([group, items]) => (
             <div key={group} className={narrow ? 'border-t border-line py-1.5 first:border-0' : 'pt-2'}>
-              {!narrow && <div className="label px-2 pb-1">{group}</div>}
+              {!narrow && <div className="label px-2 pb-1" style={{ color: `color-mix(in srgb, ${HUES[group]} 72%, var(--text))` }}>{group}</div>}
               {items.map(({ path: to, label, icon: Icon }) => (
-                <NavLink key={to} to={to} end title={narrow ? label : undefined} aria-label={label} className={({ isActive }) =>
-                  `relative flex h-8 items-center gap-2.5 rounded-md lg:h-7 text-[13px] font-medium transition-colors ${narrow ? 'justify-center' : 'px-2'} ${isActive ? 'bg-panel-2 text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
+                <NavLink key={to} to={to} end title={narrow ? label : undefined} aria-label={label} style={{ ['--hue' as string]: HUES[group] }} className={({ isActive }) =>
+                  `relative flex h-8 items-center gap-2.5 rounded-md lg:h-7 text-[13px] font-medium transition-colors ${narrow ? 'justify-center' : 'px-2'} ${isActive ? 'nav-active text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
                   {({ isActive }) => (<>
-                    {isActive && <i className="absolute inset-y-1.5 -left-2 w-0.5 rounded-r bg-accent" />}
-                    <Icon size={16} className={`shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />
+                    {isActive && <i className="absolute inset-y-1.5 -left-2 w-1 rounded-r" style={{ background: HUES[group] }} />}
+                    <Icon size={16} className="shrink-0" style={{ color: HUES[group] }} aria-hidden />
                     {!narrow && label}
                   </>)}
                 </NavLink>

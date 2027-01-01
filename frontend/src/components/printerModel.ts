@@ -61,6 +61,9 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.localClippingEnabled = true;
+  // The canvas follows its box and never stretches it.
+  host.style.position = 'relative';
+  Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%' });
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -341,13 +344,14 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
-    renderer.setSize(w, h);
+    renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     render();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  resize();
 
   // click (not drag) on a spool
   let down = { x: 0, y: 0 };

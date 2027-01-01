@@ -2,6 +2,7 @@ import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
+import { DashboardTiles } from '../components/DashboardTiles';
 import { Printer3D } from '../components/Printer3D';
 import { PrintPlayer } from '../components/PrintPlayer';
 import { QuickActions } from '../components/QuickActions';
@@ -158,6 +159,8 @@ export default function Dashboard() {
           <CameraView fill />
         </Card>
       </div>
+
+      <DashboardTiles simulated={!!live.status?.simulated} />
 
       <QuickActions printButtons={false} />
 

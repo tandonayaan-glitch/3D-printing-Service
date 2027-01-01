@@ -1,18 +1,25 @@
 import { AlertTriangle, CircleAlert, CircleCheck, Info, VideoOff, type LucideIcon } from 'lucide-react';
 import { ReactNode, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useStore } from '../lib/store';
+import { hueOf, ITEMS } from '../shell/nav';
 
 export type Tone = 'neutral' | 'accent' | 'good' | 'warning' | 'critical';
 
 export function Page({ title, description, actions, children, className = '' }: {
   title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string;
 }) {
+  const { pathname } = useLocation();
+  const Icon = ITEMS.find((i) => i.path === pathname)?.icon;
   return (
-    <div className={`page-enter mx-auto w-full max-w-[1600px] space-y-4 ${className}`}>
+    <div className={`page-enter mx-auto w-full max-w-[1600px] space-y-4 ${className}`} style={{ ['--hue' as string]: hueOf(pathname) }}>
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em]">{title}</h1>
-          {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+        <div className="flex min-w-0 items-center gap-3">
+          {Icon && <span className="hue-tile h-11 w-11 shrink-0"><Icon size={21} aria-hidden /></span>}
+          <div className="min-w-0">
+            <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em]">{title}</h1>
+            {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+          </div>
         </div>
         {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </header>
@@ -29,7 +36,7 @@ export function Card({ title, icon: Icon, actions, children, className = '', des
       {(title || actions) && (
         <header className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="flex items-center gap-2 text-[13px] font-semibold">{Icon && <Icon size={15} className="text-muted" aria-hidden />}{title}</h2>
+            <h2 className="flex items-center gap-2 text-[13px] font-semibold">{Icon && <span className="hue-tile h-6 w-6 shrink-0 !rounded-lg"><Icon size={13} aria-hidden /></span>}{title}</h2>
             {description && <p className="text-xs text-muted">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}

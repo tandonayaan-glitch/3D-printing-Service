@@ -37,3 +37,6 @@ export const NAV: [string, NavItem[]][] = [
   ]],
 ];
 export const ITEMS = NAV.flatMap(([, items]) => items);
+/** Each part of the app has its own colour, used by the menu and its pages. */
+export const HUES: Record<string, string> = { Overview: '#6366f1', Printer: '#f97316', Prepare: '#ec4899', Insights: '#10b981', System: '#0ea5e9' };
+export const hueOf = (path: string) => HUES[NAV.find(([, items]) => items.some((i) => i.path === path))?.[0] ?? 'Overview'];
