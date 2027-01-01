@@ -6,15 +6,30 @@ export function HitDiagram({ height, custom }: { height: number; custom: number 
   const y = (mm: number) => 128 - (mm * 116) / Math.max(height, 40);
   return (
     <div className="tile flex items-center gap-3" role="status">
-      <svg viewBox="0 0 120 136" className="h-32 w-28 shrink-0" aria-hidden>
-        <line x1="4" y1="128" x2="116" y2="128" stroke="var(--line-strong)" strokeWidth="4" />
-        <rect x="22" y={y(height)} width="34" height={128 - y(height)} rx="3" fill="var(--accent)" opacity="0.35" />
+      <svg viewBox="0 0 120 136" className="h-36 w-32 shrink-0" aria-hidden>
+        <defs>
+          <linearGradient id="hit-part" x1="0" x2="1"><stop offset="0" stopColor="#0f766e" /><stop offset="0.4" stopColor="#5eead4" /><stop offset="1" stopColor="#0f766e" /></linearGradient>
+          <linearGradient id="hit-metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f4f5f7" /><stop offset="0.5" stopColor="#c3c8d0" /><stop offset="1" stopColor="#8a909a" /></linearGradient>
+          <pattern id="hit-layers" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="0.8" fill="#000" opacity="0.18" /></pattern>
+        </defs>
+        {/* textured plate on the heated bed */}
+        <rect x="6" y="128" width="108" height="4" rx="1" fill="#b8621f" />
+        <rect x="6" y="125" width="108" height="4" rx="1" fill="#45474e" />
+        <ellipse cx="39" cy="126" rx="24" ry="3" fill="#000" opacity="0.3" />
+        <rect x="22" y={y(height)} width="34" height={125 - y(height)} rx="2" fill="url(#hit-part)" />
+        <rect x="22" y={y(height)} width="34" height={125 - y(height)} rx="2" fill="url(#hit-layers)" />
         {plan.ok && (
-          <>
-            <line x1="56" y1={y(plan.hit)} x2="112" y2={y(plan.hit)} stroke="var(--critical)" strokeWidth="1.5" strokeDasharray="4 3" />
-            <circle cx="64" cy={y(plan.hit)} r="6" fill="var(--critical)" />
-            <path d={`M108 ${y(plan.hit) - 5} L98 ${y(plan.hit)} L108 ${y(plan.hit) + 5} Z`} fill="var(--critical)" />
-          </>
+          <g>
+            <line x1="4" y1={y(plan.hit)} x2="116" y2={y(plan.hit)} stroke="var(--critical)" strokeWidth="1" strokeDasharray="4 3" />
+            {/* the X rail, seen end on, with the nozzle below and in front of it */}
+            <g transform={`translate(0 ${y(plan.hit)})`}>
+              <rect x="80" y="-13" width="22" height="13" rx="3" fill="url(#hit-metal)" stroke="#5b606a" strokeWidth="0.7" />
+              <rect x="85" y="-9" width="12" height="3" rx="1" fill="#3f434b" />
+              <rect x="66" y="-8" width="15" height="20" rx="4" fill="url(#hit-metal)" stroke="#5b606a" strokeWidth="0.7" />
+              <path d="M69 12 h9 l-3 7 h-3 z" fill="#d4a441" />
+              <path d="M62 -4 L56 0 L62 4 Z" fill="var(--critical)" />
+            </g>
+          </g>
         )}
       </svg>
       {plan.ok ? (

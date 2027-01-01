@@ -191,12 +191,12 @@ function SignIns() {
 
 function Sessions() {
   const { act } = useStore();
-  const { data, reload } = useData<{ created_at: number; last_seen: number; current: boolean }[]>('/auth/sessions', 15000);
+  const { data, reload } = useData<{ created_at: number; last_seen: number; account?: string; current: boolean }[]>('/auth/sessions', 15000);
   return (
     <Card title="Signed-in devices">
       <ul className="divide-rows mb-3 text-[13px]">
         {data?.map((s, i) => (
-          <li key={i} className="flex justify-between gap-3 py-1.5"><span>{s.current ? 'This device' : 'Another device'} · signed in {when(s.created_at)}</span><span className="text-muted">active {when(s.last_seen)}</span></li>
+          <li key={i} className="flex justify-between gap-3 py-1.5"><span>{s.current ? 'This device' : 'Another device'}{s.account && ` · ${s.account}`} · signed in {when(s.created_at)}</span><span className="text-muted">active {when(s.last_seen)}</span></li>
         ))}
       </ul>
       <button className="btn" disabled={!data || data.length < 2} onClick={async () => { if (await act('/auth/sessions/end-others', {}, { success: 'Other devices signed out' })) reload(); }}>Sign out all other devices</button>

@@ -1,4 +1,4 @@
-"""Optional "Sign in with Google" for exactly one allowed address.
+"""Optional "Sign in with Google" for a short list of allowed addresses.
 
 While it is switched on, password sign-in and first-run setup are refused. The
 settings (including the allowed address) live only in the local database and are
@@ -21,10 +21,12 @@ from .security import SecretBox
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
+MAX_ACCOUNTS = 5
 ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 CALLBACK_PATH = "/api/auth/google/callback"
 PENDING_SECONDS = 600
 MAX_PENDING = 200
+MAX_PENDING_EACH = 5      # so one visitor cannot push out everyone else's sign-in
 
 
 class SignInRefused(Exception):
@@ -45,26 +47,41 @@ def normalise_url(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc.lower()}"
 
 
+def parse_addresses(text: str) -> list[str]:
+    """One or more addresses separated by commas or spaces, in lower case."""
+    found = list(dict.fromkeys(text.replace(",", " ").lower().split()))
+    if not 1 <= len(found) <= MAX_ACCOUNTS:
+        raise ValueError(f"Enter 1 to {MAX_ACCOUNTS} email addresses")
+    for address in found:
+        if address.count("@") != 1 or "." not in address.split("@")[1] or not address.split("@")[0]:
+            raise ValueError(f"{address} is not an email address")
+    return found
+
+
+def allowed(config: dict) -> list[str]:
+    # Settings saved by earlier versions hold a single "email".
+    return config.get("emails") or [config["email"]]
+
+
 class GoogleSignIn:
     def __init__(self, db: Database, box: SecretBox):
         self.db, self.box = db, box
-        self._pending: dict[str, tuple[float, str, str]] = {}  # state -> expiry, verifier, nonce
+        self._pending: dict[str, tuple[float, str, str, str]] = {}  # state -> expiry, verifier, nonce, visitor
         self._lock = threading.Lock()
 
     def config(self) -> dict | None:
         return self.db.get_setting("google") or None
 
     def save(self, client_id: str, client_secret: str, email: str, url: str) -> str:
-        """Switch Google sign-in on and sign everyone out. Returns the redirect URI."""
+        """Switch Google sign-in on and sign everyone out. Returns the redirect URI.
+
+        `email` may list several addresses; they all share the same printer and data."""
         client_id, client_secret = client_id.strip(), client_secret.strip()
-        # One address, or several separated by commas: all get the same full access.
-        emails = [e.strip().lower() for e in email.split(",") if e.strip()]
+        emails = parse_addresses(email)
         if not client_id.endswith(".apps.googleusercontent.com"):
             raise ValueError("The client ID ends in .apps.googleusercontent.com")
         if not client_secret:
             raise ValueError("Enter the client secret")
-        if not emails or any(e.count("@") != 1 or " " in e or "." not in e.split("@")[1] for e in emails):
-            raise ValueError("Enter email addresses, separated by commas")
         url = normalise_url(url)
         self.db.set_setting("google", {"client_id": client_id, "secret": self.box.encrypt(client_secret),
                                        "email": emails[0], "emails": emails, "url": url})
@@ -75,7 +92,7 @@ class GoogleSignIn:
         self.db.execute("DELETE FROM settings WHERE key='google'")
         self.db.execute("DELETE FROM sessions")
 
-    def start(self) -> tuple[str, str]:
+    def start(self, visitor: str = "") -> tuple[str, str]:
         """Return (Google address to visit, state to remember in the browser)."""
         config = self.config()
         if not config:
@@ -84,9 +101,12 @@ class GoogleSignIn:
         with self._lock:
             now = time.time()
             self._pending = {k: v for k, v in self._pending.items() if v[0] > now}
+            mine = [k for k, v in self._pending.items() if v[3] == visitor]
+            for old in mine[:max(0, len(mine) - MAX_PENDING_EACH + 1)]:
+                del self._pending[old]
             while len(self._pending) >= MAX_PENDING:
                 self._pending.pop(next(iter(self._pending)))
-            self._pending[state] = (now + PENDING_SECONDS, verifier, nonce)
+            self._pending[state] = (now + PENDING_SECONDS, verifier, nonce, visitor)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=")
         query = urllib.parse.urlencode({
             "client_id": config["client_id"], "redirect_uri": config["url"] + CALLBACK_PATH,
@@ -103,7 +123,7 @@ class GoogleSignIn:
                 or not secrets.compare_digest(state.encode(), browser_state.encode()):
             raise SignInRefused("The sign-in request does not match this browser")
         with self._lock:
-            expiry, verifier, nonce = self._pending.pop(state, (0.0, "", ""))
+            expiry, verifier, nonce, _ = self._pending.pop(state, (0.0, "", "", ""))
         if expiry < time.time():
             raise SignInRefused("The sign-in request expired")
         claims = self._exchange(config, code, verifier)
@@ -111,7 +131,7 @@ class GoogleSignIn:
                 or claims.get("nonce") != nonce or float(claims.get("exp", 0)) < time.time()):
             raise SignInRefused("Google's answer was not meant for this sign-in")
         email = str(claims.get("email", "")).lower()
-        if claims.get("email_verified") is not True or email not in config.get("emails", [config["email"]]):
+        if claims.get("email_verified") is not True or email not in allowed(config):
             raise SignInRefused(f"{email or 'An unknown account'} is not allowed", email)
         return email
 

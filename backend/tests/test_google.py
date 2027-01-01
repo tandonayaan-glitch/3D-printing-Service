@@ -114,3 +114,32 @@ def test_two_accounts_can_be_allowed(client, google, services):
     for email in (ALLOWED, "second@example.org"):
         assert sign_in(client, google, email=email).headers["location"] == "/"
     assert sign_in(client, google, email="third@example.org").headers["location"] == "/?signin=refused"
+
+
+@pytest.mark.parametrize("email", ["first@example.org", "second@example.net"])
+def test_each_listed_account_gets_in_and_shares_the_data(client, services, monkeypatch, email):
+    services.google.save(CLIENT, "test-secret", "First@Example.org, second@example.net", "http://localhost:8000")
+    claims = {"iss": "https://accounts.google.com", "aud": CLIENT, "email": email, "email_verified": True}
+    monkeypatch.setattr(services.google, "_exchange", lambda config, code, verifier: dict(claims))
+    assert sign_in(client, claims).headers["location"] == "/"
+    assert client.get("/api/auth/state").json()["username"] == email
+    assert [s["account"] for s in client.get("/api/auth/sessions").json()] == [email]
+    assert sign_in(client, claims, email="third@example.org").headers["location"] == "/?signin=refused"
+
+
+def test_settings_from_an_older_version_still_work(services):
+    from a1studio.google import allowed
+    assert allowed({"email": "old@example.org"}) == ["old@example.org"]
+
+
+@pytest.mark.parametrize("bad", ["", "nobody", "a@b", "@example.org", " ".join(f"u{n}@example.org" for n in range(6))])
+def test_bad_address_lists_are_refused(services, bad):
+    with pytest.raises(ValueError):
+        services.google.save(CLIENT, "test-secret", bad, "http://localhost:8000")
+
+
+def test_one_visitor_cannot_push_out_anothers_sign_in(services, google):
+    _, mine = services.google.start("198.51.100.1")
+    for _ in range(500):
+        services.google.start("203.0.113.9")
+    assert mine in services.google._pending and len(services.google._pending) == 6

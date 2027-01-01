@@ -143,6 +143,8 @@ class JobService:
         )
         seconds = grams = 0.0
         unlimited = unknown = False
+        telemetry = self.manager.status()["telemetry"]
+        left = telemetry["remaining_min"] if telemetry["busy"] else None
         for item in items:
             meta = json.loads(item.pop("meta"))
             plate = next(p for p in meta["plates"] if p["index"] == item["plate"])
@@ -157,6 +159,9 @@ class JobService:
                 continue
             unknown = unknown or plate["print_seconds"] is None
             seconds += (plate["print_seconds"] or 0) * item["remaining"]
+            if item["state"] == "active" and left is not None and item["remaining"] and plate["print_seconds"]:
+                # The running copy is partly done: count only what the printer says is left.
+                seconds += left * 60 - plate["print_seconds"]
             grams += (plate["weight_g"] or 0) * item["remaining"]
         # The running job comes round again if it has copies beyond the current one.
         usable = [i for i in items if bool(i["simulated"]) == self.manager.is_simulated]

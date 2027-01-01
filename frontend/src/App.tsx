@@ -6,7 +6,7 @@ import { Notice } from './components/Notice';
 import { SyncButton } from './components/SyncButton';
 import { Badge, Skeleton } from './components/ui';
 import { api, setCsrf, setUnauthorizedHandler } from './lib/api';
-import { duration, when } from './lib/format';
+import { when } from './lib/format';
 import { StoreProvider, useStore } from './lib/store';
 import { ACCENTS, initTheme, setAccent, stored, toggleTheme, write } from './lib/theme';
 import type { AppEvent } from './lib/types';
@@ -208,7 +208,8 @@ function ConnectionStatus() {
   return (
     <Link to="/connectivity" className="chip !h-8 !gap-2 !px-2.5 hover:border-line-strong" title={status?.configured ? `Via ${status.via.name}` : undefined}>
       <i className={`h-2 w-2 rounded-full ${tone}`} />
-      <span className="max-w-40 truncate">{text}</span>
+      <span className={`max-w-40 truncate ${status?.connected && t?.busy ? 'max-sm:sr-only' : ''}`}>{text}</span>
+      {status?.connected && t?.busy && <span className="tabular-nums text-muted md:hidden">{t.progress ?? 0}%</span>}
       {status?.connected && t && (
         <span className="hidden items-center gap-2 border-l border-line pl-2 tabular-nums text-muted md:flex">
           <span>{t.nozzle_temp ?? '—'}°<span className="opacity-60"> nozzle</span></span>
@@ -338,11 +339,6 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
             </Routes>
           </Suspense>
         </main>
-        {status?.telemetry.busy && location.pathname !== '/' && (
-          <Link to="/" className="fixed bottom-16 left-3 z-20 flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-xs sm:hidden" style={{ boxShadow: 'var(--shadow-pop)' }}>
-            <i className="h-2 w-2 rounded-full bg-good" />{status.telemetry.progress ?? 0}% · {duration((status.telemetry.remaining_min ?? 0) * 60)} left
-          </Link>
-        )}
       </div>
 
       <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-8 border-t border-line bg-panel lg:hidden">

@@ -7,11 +7,11 @@ Each was skipped or limited as described; everything else was built.
 
 | Requested | Why not | What exists instead |
 |---|---|---|
-| Show XYZ position | The A1 does not report it | Homed flags only |
+| Show a measured XYZ position | The A1 does not report it | The position is followed from what A1 Studio sends (an estimate) |
 | Continuous (hold-to-move) jog; cancel a move | Sent G-code cannot be cancelled | Bounded single moves |
 | Control hotend fan; aux/chamber fan | Automatic / not fitted | Read-only hotend fan |
 | Verified custom speed % and flow % | `M220`/`M221` unverified, not reported | Marked experimental |
-| Physically remove prints / bed ejection | No hardware; unverified G-code is unsafe | Plate confirmation per copy |
+| Know that a part really came off the bed | The printer cannot see it | **Clear bed** (experimental, never run on a real A1) pushes it off; you look, then confirm |
 | Set nozzle size on the printer | A1 does not accept it | Record in app; validate against report |
 | 0.01 mm jog | Not meaningful enough; minimum 0.05 | Two-decimal entry |
 
@@ -64,8 +64,9 @@ Each was skipped or limited as described; everything else was built.
 | Limit | Detail |
 |---|---|
 | Gateway stores the access code unencrypted | Linux/Termux: a JSON file readable only by its owner (mode 0600). ESP32: unencrypted flash unless you enable flash and NVS encryption. The main app encrypts its copy with a key file kept beside the database, which protects a copied database but not a copied data folder. |
-| Plain HTTP between browser and A1 Studio | Use `--tls-cert`/`--tls-key` on a network you do not trust |
-| One administrator, no roles | Everyone with the password can do everything |
+| Plain HTTP on your home network | Use Tailscale Funnel ([commands.md](commands.md)) for an `https://` address, or `--tls-cert`/`--tls-key` |
+| No roles | Several Google accounts can sign in, and each can do everything |
+| Public access | If you switch Funnel on, your Google accounts are what protects the printer. The other chosen protections cannot stop someone who takes one over |
 
 ## Simulator
 

@@ -110,3 +110,18 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); width
 /* Visually hidden inputs are absolutely positioned: keep them inside their label,
    or one inside a scrolling panel stretches the whole page. */
 label:has(> .sr-only) { position: relative; }
+
+/* Fingers need bigger targets than a mouse does. */
+button, a, input, select, label { touch-action: manipulation; }
+@media (pointer: coarse) {
+  .btn, .btn-primary, .btn-danger, .btn-ghost, .field, select.field { min-height: 2.75rem; }
+  .btn-icon { min-width: 2.75rem; }
+  /* the top bar must still fit a phone */
+  header .btn-icon { min-width: 2.25rem; }
+  header .btn, header .btn-danger, header .btn-ghost { min-height: 2.5rem; padding-inline: 0.5rem; }
+  /* below 16px iPhones zoom the page when a field is tapped */
+  input, select, textarea { font-size: 16px; }
+  input[type='checkbox'], input[type='radio'] { width: 1.35rem; height: 1.35rem; }
+  input[type='range'] { min-height: 2.75rem; }
+  nav[aria-label='Quick'] { padding-bottom: env(safe-area-inset-bottom); }
+}

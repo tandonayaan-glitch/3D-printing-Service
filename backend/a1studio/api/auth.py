@@ -89,7 +89,7 @@ def state(request: Request):
     configured = bool(google) or s.auth.is_configured()
     username = None
     if session and google:
-        username = google["email"]
+        username = session["account"] or "Google account"
     elif session:
         user = s.db.one("SELECT username FROM users")
         username = user["username"] if user else None
@@ -156,7 +156,7 @@ def google_start(request: Request):
     if request.headers.get("host", "").lower() != address:
         # Google returns to the configured address, so the cookie must be set there.
         return RedirectResponse(f"{config['url']}{OAUTH_PATH}/start", 303)
-    url, state_value = s.google.start()
+    url, state_value = s.google.start(_address(request))
     response = RedirectResponse(url, 303)
     # Lax: Google's redirect back is a cross-site navigation.
     response.set_cookie(OAUTH_COOKIE, state_value, max_age=PENDING_SECONDS, httponly=True,
@@ -175,7 +175,7 @@ def google_callback(request: Request, state: str = "", code: str = ""):
         response = RedirectResponse("/?signin=refused", 303)
     else:
         response = RedirectResponse("/", 303)
-        token, _ = s.auth.create_session()
+        token, _ = s.auth.create_session(email)
         _set_cookie(request, response, token)
         _record(request, email, "google", True)
         s.db.event("auth", "info", f"Signed in with Google as {email}")

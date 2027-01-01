@@ -37,6 +37,17 @@ To keep the queue going with your computer off, install all of A1 Studio on a
 Raspberry Pi or an Android phone (Termux): see [server/README.md](../server/README.md).
 Not run on real hardware yet.
 
+## Shopping list: the whole app on a Raspberry Pi Zero 2 W
+
+- [ ] **Raspberry Pi Zero 2 W**
+- [ ] microSD card, 16 GB or more, for the Pi
+- [ ] Micro-USB power supply, 5 V 2.5 A
+- [ ] A microSD card reader, to set the Pi's card up
+- [ ] Your A1 with a microSD card in it
+- [ ] A computer once (and for updates) to build the web pages
+
+Commands: [commands.md](../commands.md). Not tried on a real Zero 2 W.
+
 ## Option 2: Raspberry Pi gateway
 
 Only if the computer running A1 Studio cannot reach the printer.
