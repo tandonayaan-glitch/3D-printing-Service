@@ -80,11 +80,15 @@ Example, 200 mm part:
 - Afterwards the plate counts as **not** clear until you confirm it.
 - Clear bed never starts by itself after a print.
 
-## Starting the next print automatically
+## Starting prints automatically
 
-This is a separate queue option, **Start the next one straight away**, for files
-whose **own G-code** pushes the part off. It does not run Clear bed. A1 Studio
-cannot see the plate, so if a part stays stuck, the next print runs into it.
+This is a separate queue option, **Start without me, first copy included**, for
+files whose **own G-code** pushes the part off. It does not run Clear bed.
+
+A ticked item starts **without anyone confirming the plate, including its first
+copy**. It is held back only when A1 Studio knows an earlier print left a part.
+It cannot see the plate: anything already on it, or a part that stays stuck,
+gets hit by the next print.
 
 ## First real test
 
