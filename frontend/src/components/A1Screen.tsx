@@ -244,9 +244,11 @@ export function A1Screen() {
   const { live } = useStore();
   const [tab, setTab] = useState<Tab>('home');
   const [files, setFiles] = useState(false);
+  // Tapping a tab again goes back to its first page.
+  const [visit, setVisit] = useState(0);
   const online = !!live.status?.connected;
   const t = live.status?.telemetry;
-  const go = (next: Tab) => { setTab(next); setFiles(false); };
+  const go = (next: Tab) => { setTab(next); setFiles(false); setVisit((n) => n + 1); };
   return (
     <figure className="mx-auto w-full max-w-2xl">
       <div className="rounded-[28px] bg-neutral-800 p-3 shadow-xl">
@@ -266,7 +268,7 @@ export function A1Screen() {
                 {online && t!.wifi_signal && <span className="flex items-center gap-1"><Wifi size={12} aria-hidden />{t!.wifi_signal}</span>}
               </span>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 text-[13px]">
+            <div key={visit} className="min-h-0 flex-1 overflow-y-auto p-3 text-[13px]">
               {!online ? <p className="grid h-full place-items-center text-center text-muted"><span><Smartphone size={28} className="mx-auto mb-2" aria-hidden />The printer is not connected.<br /><Link className="text-accent underline" to="/settings">Connect it</Link></span></p>
                 : files ? <Files />
                   : tab === 'home' ? <Home files={() => setFiles(true)} go={go} />
