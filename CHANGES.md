@@ -151,8 +151,7 @@ The demo does not update itself: run `python frontend/demo/build.py`, then put
 ## Still open
 
 - Put the work on `main` (asked, not answered).
-- Rename the repository to `a1-studio` for a shorter demo address (asked for;
-  not done; the old demo link would stop working).
+- The repository was renamed to `printing`; the old demo address is dead.
 - Public address for the real app: needs a personal, always-on computer at home.
   The work laptop's web filter blocks Tailscale; do not work around it.
 - Run [HARDWARE_TESTING.md](HARDWARE_TESTING.md) on the real printer.

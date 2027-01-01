@@ -170,8 +170,7 @@ gateways use `/api/gateway/v1/*` with tokens.
     drag, same interlocks; tried on the simulator only) and a panel of every
     reading. Settings > Account lists signed-in devices and can sign out others.
     The public demo was rebuilt with these.
-- Owner asked for a shorter demo address: rename the repository to `a1-studio`
-  (needs the owner signed in to GitHub). Not done yet.
+- The repository was renamed to `printing` (was `3D-printing-Service`).
 
 12. AMS prints started by A1 Studio switch the printer's auto refill on first
     (setting `auto_refill`, follows the Filament page switch). Unverified on a
