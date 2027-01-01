@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import guide from '../../../server/README.md?raw';
 import { Card, Page } from '../components/ui';
 
-const REPO = 'https://github.com/tandonayaan-glitch/3D-printing-Service/blob/claude/vibrant-wozniak-ln6gwo/';
+const REPO = 'https://github.com/tandonayaan-glitch/printing/blob/claude/vibrant-wozniak-ln6gwo/';
 
 /** Bold, inline code and links: all the guide uses inside a line. */
 function inline(text: string): ReactNode[] {

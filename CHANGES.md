@@ -8,7 +8,7 @@ code, the code wins.
 Copy everything in the box:
 
 ```
-Continue my A1 Studio project (repo tandonayaan-glitch/3D-printing-Service).
+Continue my A1 Studio project (repo tandonayaan-glitch/printing).
 The latest work is on the branch claude/vibrant-wozniak-ln6gwo, not main, so
 switch to that branch first. Then read CHANGES.md and info.md, inspect the code
 and run the tests before changing anything. The code wins if the notes disagree.
@@ -84,7 +84,7 @@ unless TLS is set up.
 | Code | branch `claude/vibrant-wozniak-ln6gwo` (`main` is far behind; not merged) |
 | Folder on the Windows PC used | `Downloads\3Dprinting` |
 | App | http://localhost:8000 (that computer only) |
-| Public demo, made-up data | https://tandonayaan-glitch.github.io/3D-printing-Service/ (branch `gh-pages`) |
+| Public demo, made-up data | https://tandonayaan-glitch.github.io/printing/ (branch `gh-pages`) |
 | Sign-in | Google only, one approved address, set up on that PC with `run.py --set-google` |
 | Google Cloud project for the keys | `A1 Studio Login` (leave every other project alone) |
 

@@ -9,11 +9,11 @@ same network as the printer.
 ## Get the project
 
 ```bash
-git clone --branch claude/vibrant-wozniak-ln6gwo https://github.com/tandonayaan-glitch/3D-printing-Service.git
+git clone --branch claude/vibrant-wozniak-ln6gwo https://github.com/tandonayaan-glitch/printing.git
 ```
 
 ```bash
-cd 3D-printing-Service
+cd printing
 ```
 
 ## Raspberry Pi (64-bit Raspberry Pi OS)
@@ -33,7 +33,7 @@ bash server/termux/install.sh
 ## Afterwards
 
 Do these in order. "The Pi" below means the Pi or the phone. Run the commands
-inside the `3D-printing-Service` folder.
+inside the `printing` folder.
 
 ### 1. Stop A1 Studio on your old computer
 
@@ -53,7 +53,7 @@ They are all in the `data` folder.
 2. Set the Pi's empty folder aside: `mv data data-empty`
 3. Copy `data` from your old computer.
    - Pi, with SSH switched on, run this on the old computer:
-     `scp -r data YOUR-PI-USER@YOUR-PI-NAME.local:3D-printing-Service/`
+     `scp -r data YOUR-PI-USER@YOUR-PI-NAME.local:printing/`
    - Phone: copy `data` to its Downloads folder by USB, then in Termux run
      `termux-setup-storage` and `cp -r ~/storage/downloads/data .`
 4. If you used Google sign-in on the old computer, switch it off here, or other

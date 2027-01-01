@@ -72,7 +72,7 @@ with `--tls-cert/--tls-key` (self-signed: give the gateway `--ca-file`).
 ## Install: Linux / Raspberry Pi
 
 ```bash
-git clone <this repository> && cd 3D-printing-Service && bash gateway/linux/install.sh
+git clone <this repository> && cd printing && bash gateway/linux/install.sh
 ```
 
 ```bash
@@ -90,7 +90,7 @@ Logs: `journalctl --user -u a1gateway -f`. Update: `git pull`, re-run
 Install Termux from F-Droid or GitHub, then:
 
 ```bash
-pkg install -y git && git clone <this repository> && cd 3D-printing-Service && bash gateway/termux/install.sh
+pkg install -y git && git clone <this repository> && cd printing && bash gateway/termux/install.sh
 ```
 
 ```bash
