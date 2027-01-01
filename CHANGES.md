@@ -53,7 +53,14 @@ A queue item can be ticked "Start the next one straight away" for files whose ow
 G-code pushes the part off (the owner has used such G-code with FlowQ). After that
 item's copy succeeds, the plate is marked clear without a person looking. Ticking
 asks for confirmation; failures and interrupted prints still stop for a person.
-The first copy still needs the plate confirmed. Not tried on a real A1 from here.
+The first copy starts unchecked too (owner's choice), unless an earlier print is
+known to have left a part. Not tried on a real A1 from here.
+
+## Pi or phone as the server
+
+`server/linux/install.sh` and `server/termux/install.sh` run the whole app, queue
+included ([server/README.md](server/README.md)). Syntax-checked only; never run on
+a device. The gateway still never queues.
 
 ## Where things are
 

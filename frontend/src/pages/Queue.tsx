@@ -83,7 +83,7 @@ export default function Queue() {
                   )}
                   <label className="mt-1.5 flex items-center gap-2 text-xs">
                     <input type="checkbox" checked={!!item.options?.auto_next} onChange={(e) => run(`/queue/${item.id}`, { auto_next: e.target.checked }, 'PATCH')} />
-                    <span>Start the next one straight away <span className="text-muted">(this file clears the bed itself)</span></span>
+                    <span>Start without me, first copy included <span className="text-muted">(this file clears the bed itself)</span></span>
                   </label>
                   {item.copies !== null && <div className="mt-2 max-w-sm"><Progress label="Copies done" percent={(100 * item.completed) / item.copies} /></div>}
                 </div>

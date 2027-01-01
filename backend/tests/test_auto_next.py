@@ -44,3 +44,26 @@ def test_a_failed_copy_still_stops_everything(services, sim, add_file):
     services.control.stop(confirm=True)
     services.jobs.tick()
     assert len(projects(sim)) == 1 and services.jobs.paused and not services.control.plate_clear
+
+
+def test_the_first_copy_starts_without_anyone(services, sim, add_file):
+    item = queued(services, add_file)
+    services.jobs.tick()
+    assert not projects(sim)  # not ticked: still waits for the plate
+    services.jobs.update(item, {"auto_next": True, "confirm": True})
+    services.jobs.tick()
+    assert len(projects(sim)) == 1
+
+
+def test_a_known_leftover_part_still_blocks_the_start(services, sim, add_file):
+    item = queued(services, add_file)
+    services.jobs.update(item, {"auto_next": True, "confirm": True})
+    services.jobs.tick()
+    sim.step(30)
+    services.control.stop(confirm=True)
+    services.jobs.set_paused(False)  # resumed without clearing the plate
+    services.jobs.tick()
+    assert len(projects(sim)) == 1
+    services.jobs.confirm_plate_clear()
+    services.jobs.tick()
+    assert len(projects(sim)) == 2

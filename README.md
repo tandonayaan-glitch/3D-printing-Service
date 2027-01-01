@@ -71,6 +71,11 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 It can reach the printer directly or through a small **gateway** (below).
 What is deliberately not done or not possible: [restrictions.md](restrictions.md).
 
+## Run it on a Raspberry Pi or phone
+
+To keep the queue going with your computer off, run the whole app on a Pi or in
+Termux: [server/README.md](server/README.md).
+
 ## Gateways (only if this computer cannot reach the printer)
 
 Start A1 Studio with `--lan`, open **Connectivity → Create pairing code**, then

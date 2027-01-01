@@ -100,9 +100,9 @@ class JobService:
         if changes.get("auto_next") is not None:
             if changes["auto_next"] and not changes.get("confirm"):
                 raise NeedsConfirmation(
-                    "Start the next print without you checking the plate? Only tick this if this file's own "
-                    "G-code pushes the part off. A1 Studio cannot see the plate: if a part stays stuck, the "
-                    "next print runs into it and can damage the printer."
+                    "Print this without anyone checking the plate, starting with the first copy? Only tick "
+                    "this if the file's own G-code pushes the part off. A1 Studio cannot see the plate: anything "
+                    "already on it, or a part that stays stuck, gets hit and can damage the printer."
                 )
             options = {**json.loads(item["options"]), "auto_next": changes["auto_next"]}
             values["options"] = json.dumps(options)
@@ -293,7 +293,7 @@ class JobService:
             with self.db.transaction():
                 self.db.update("prints", print_id, state="cancelled", ended_at=time.time(),
                                duration_s=0, error=result.detail)
-                self.db.set_setting("plate_clear", True)
+                self.db.set_setting("plate_clear", plate_was_clear)
                 if queue_id:
                     self.db.update("queue", queue_id, state="pending")
             self.set_paused(True, result.detail)
@@ -317,7 +317,7 @@ class JobService:
     # -- engine --------------------------------------------------------------
     def tick(self) -> None:
         """Start the next queued copy if, and only if, every condition holds."""
-        if self.paused or not self.control.plate_clear or self.monitor.open_print():
+        if self.paused or self.monitor.open_print():
             return
         status = self.manager.status()
         if not status["connected"] or status["telemetry"]["gcode_state"] not in IDLE_STATES:
@@ -325,15 +325,22 @@ class JobService:
         item = self.next_item()
         if not item:
             return
+        unchecked = not self.control.plate_clear
+        if unchecked and not self._may_start_unchecked(item):
+            return
         try:
             # Warnings are not auto-accepted unless the user accepted them for this item.
             options = json.loads(item["options"])
             self.start(item["file_id"], item["plate"], options, queue_id=item["id"],
-                       accept_warnings=bool(options.get("accept_warnings")))
+                       plate_confirmed=unchecked, accept_warnings=bool(options.get("accept_warnings")))
         except (Refused, NeedsConfirmation, KeyError) as exc:
             if not self.paused:
                 self.set_paused(True, str(exc))
             self.monitor.notify("queue", "warning", f"Queue paused: {exc}")
+
+    def _may_start_unchecked(self, item: dict) -> bool:
+        """A ticked item starts with nobody watching, unless a part is known to be on the plate."""
+        return bool(json.loads(item["options"]).get("auto_next")) and not self.db.get_setting("part_on_plate")
 
     def _print_finished(self, record: dict) -> None:
         item = self.db.one("SELECT * FROM queue WHERE id=?", (record["queue_id"] or -1,))
@@ -349,7 +356,9 @@ class JobService:
             if not self.paused:
                 self.set_paused(True, f"Last print {outcome}. Take everything off the plate, check the "
                                       "nozzle is clean, then confirm the plate and resume")
-        if self._clears_itself(item, record) and not self.paused:
+        clears = self._clears_itself(item, record)
+        self.db.set_setting("part_on_plate", not clears)
+        if clears and not self.paused:
             self.control.set_plate_clear(True)
             if self.next_item():
                 self.monitor.notify("queue", "info", "This file clears the bed: starting the next copy unchecked")
@@ -386,4 +395,5 @@ class JobService:
             raise Refused("The printer is still busy")
         if self.monitor.open_print():
             raise Refused("A print is still being tracked")
+        self.db.set_setting("part_on_plate", False)
         self.control.set_plate_clear(True)
