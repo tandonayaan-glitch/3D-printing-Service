@@ -71,6 +71,19 @@ def _moves(lines):
         x, y = nx, ny
 
 
+def bounds(path: Path, gcode_name: str) -> dict | None:
+    """The area of the bed the part covers, from its extruding moves."""
+    low_x = low_y = math.inf
+    high_x = high_y = -math.inf
+    with zipfile.ZipFile(path) as archive, archive.open(gcode_name) as raw:
+        for _, _, x0, y0, x1, y1, _ in _moves(io.TextIOWrapper(raw, encoding="utf-8", errors="replace")):
+            low_x, high_x = min(low_x, x0, x1), max(high_x, x0, x1)
+            low_y, high_y = min(low_y, y0, y1), max(high_y, y0, y1)
+    if not (0 <= low_x <= high_x <= 256 and 0 <= low_y <= high_y <= 256):
+        return None
+    return {"x_from": round(low_x, 1), "x_to": round(high_x, 1), "y_from": round(low_y, 1), "y_to": round(high_y, 1)}
+
+
 def extract(path: Path, gcode_name: str, limit: int = MAX_SEGMENTS) -> dict:
     """Segments grouped by tool. Large prints keep every n-th layer."""
     def read():

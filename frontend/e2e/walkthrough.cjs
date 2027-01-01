@@ -44,7 +44,7 @@ const PAGES = [['/', 'Dashboard'], ['/live', 'Live view'], ['/ams', 'AMS lite'],
   await button('Start simulator').click();
   await page.getByText('SIMULATION', { exact: true }).waitFor(); ok('simulator connected and labelled');
   await button('Scenarios').click();
-  await button('Start the sample print').click();
+  await page.getByText('10×', { exact: true }).click(); await page.waitForTimeout(500); await button('Start the sample print').click();
   await page.getByText('Simulated print started').waitFor();
   await button('Close simulator').click();
   await page.getByRole('heading', { name: /Simulator sample/ }).waitFor();
@@ -112,7 +112,7 @@ const PAGES = [['/', 'Dashboard'], ['/live', 'Live view'], ['/ams', 'AMS lite'],
   await page.getByText(/Slot \d is loaded/).waitFor(); await shot('12-ams');
   await button('Unload').first().click(); await dialogYes(); await page.getByText('Nothing is loaded').waitFor(); ok('AMS page loads and unloads a slot');
   await button('Scenarios').click(); await button('Run every control once').click(); await page.getByText(/(\d+) of \1 passed/).waitFor({ timeout: 30000 }); ok('self-test passes');
-  await button('Start the sample print').click(); await page.getByRole('button', { name: 'Close simulator' }).click();
+  await page.getByText('10×', { exact: true }).click(); await page.waitForTimeout(500); await button('Start the sample print').click(); await page.getByRole('button', { name: 'Close simulator' }).click();
   await go('/live'); await page.getByText('Your sliced file, drawn to the reported layer').waitFor(); await page.waitForTimeout(2500); await shot('13-live'); ok('live view follows the job file');
   await button('Stop print').click(); await dialogYes(); await page.getByRole('button', { name: 'Stop print' }).waitFor({ state: 'detached' });
   await go('/settings'); await button('Find my printer').click(); await page.getByText('Nothing heard').waitFor({ timeout: 20000 }); ok('printer search reports when nothing answers');

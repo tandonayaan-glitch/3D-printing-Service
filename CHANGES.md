@@ -38,6 +38,13 @@ is public: never commit passwords, keys, email addresses or the data/ folder.
   until a dry run and an explicit allow; it never homes, never runs by itself,
   waits for a bed of 30 C or less, and leaves the plate unconfirmed. **Never
   run on a real A1.**
+- Tall clear (owner's design): toolhead parks at X 0, bed starts fully forward
+  (Y 256) and runs to Y 0 so the X rail hits at 90% of the height (custom
+  possible). Rail offsets (25 mm up, 56.5 mm back) are from Bambu Studio's A1
+  profile, not measured. Height defaults to the last successful print. "Cool,
+  then clear" waits for 30 C while the panel stays open.
+- Short clear reads the part's position from the last print's G-code and pushes
+  there. "Start the next print" is one tap after looking; it is not automatic.
 - Queue rows lined up.
 
 ## Start next automatically

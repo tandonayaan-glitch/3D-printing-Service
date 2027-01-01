@@ -31,6 +31,12 @@ python3 run.py
 Open http://localhost:8000, create your account, then **Settings → Find my printer**
 and type the access code. Add `--lan` to open it from a phone on the same Wi-Fi.
 
+## Running the whole app on a Pi or phone
+
+To keep the queue going with your computer off, install all of A1 Studio on a
+Raspberry Pi or an Android phone (Termux): see [server/README.md](../server/README.md).
+Not run on real hardware yet.
+
 ## Option 2: Raspberry Pi gateway
 
 Only if the computer running A1 Studio cannot reach the printer.

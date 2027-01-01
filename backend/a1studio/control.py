@@ -450,10 +450,11 @@ class ControlService:
         self.db.set_setting("eject_allowed", allowed)
         return self.eject_status()
 
-    def eject(self, height: float, style: str, dry_run: bool = False, confirm: bool = False) -> dict:
+    def eject(self, height: float, style: str, dry_run: bool = False, confirm: bool = False,
+              hit: float | None = None, area: dict | None = None) -> dict:
         telemetry = self._telemetry()
         self._require_idle(telemetry, "Clearing the bed")
-        job = eject.plan(height, style, dry_run)
+        job = eject.plan(height, style, dry_run, hit, area)
         # Homing here could crash into the part, so the printer must already know where it is.
         homed = telemetry["homed"] or {}
         if not all(homed.get(a) for a in "xyz"):
@@ -470,7 +471,9 @@ class ControlService:
             raise NeedsConfirmation(
                 f"Dry run: move over the whole bed at Z {job['clear_z']:g} mm. Is the model really no taller than "
                 f"{height:g} mm?" if dry_run else
-                f"Push a {height:g} mm part off the bed at Z {job['push_z']:g} mm? Check: the height is right, "
+                (f"Knock a {height:g} mm part over with the X rail, {job['hit']:g} mm up (nozzle at Z {job['push_z']:g}), toolhead "
+                 "parked at X 0? " if style == "tall" else f"Push a {height:g} mm part off the bed at Z {job['push_z']:g} mm? ")
+                + "Check: the height is right, "
                 "nothing is in the back 20 mm of the plate, there is room for the part to fall, and you are "
                 "watching with your hand near the power switch. It cannot be stopped from here.")
         label = f"{'Dry run of ' if dry_run else ''}{style} bed clear for {height:g} mm"
@@ -482,7 +485,7 @@ class ControlService:
             if result["status"] not in ("acked", "unconfirmed"):
                 break
             result = self._send(label, commands.gcode(block))
-        self.position.set({"x": eject.LANES[-1], "y": eject.FRONT, "z": job["clear_z"]})
+        self.position.set({"x": job["lanes"][-1], "y": eject.FRONT, "z": job["clear_z"]})
         if dry_run:
             if not simulated and result["status"] in ("acked", "unconfirmed"):
                 self.db.set_setting("eject_dry_run", True)
