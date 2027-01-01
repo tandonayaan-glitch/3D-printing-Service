@@ -9,13 +9,15 @@ Copy everything in the box:
 
 ```
 Continue my A1 Studio project (repo tandonayaan-glitch/printing).
-The latest work is on the branch claude/vibrant-wozniak-ln6gwo-j6o29r, not main, so
-switch to that branch first. Then read CHANGES.md and info.md, inspect the code
-and run the tests before changing anything. The code wins if the notes disagree.
+Everything is on the branch main. Read CHANGES.md, info.md and work.md (bed
+clearing), inspect the code and run the tests before changing anything. The code
+wins if the notes disagree.
 
 My real printer is not connected yet: do not heat, move or print on it without
 my permission. Do not touch my other projects (especially gocricket). The repo
 is public: never commit passwords, keys, email addresses or the data/ folder.
+Other chats may push to the same branch: pull before you start and again before
+you push, and never force-push.
 ```
 
 ## Newest (Not sure button, more menu entries)
@@ -57,7 +59,7 @@ is public: never commit passwords, keys, email addresses or the data/ folder.
 
 ## Start next automatically
 
-A queue item can be ticked "Start the next one straight away" for files whose own
+A queue item can be ticked **Start without me, first copy included** for files whose own
 G-code pushes the part off (the owner has used such G-code with FlowQ). After that
 item's copy succeeds, the plate is marked clear without a person looking. Ticking
 asks for confirmation; failures and interrupted prints still stop for a person.
@@ -89,7 +91,7 @@ unless TLS is set up.
 
 | What | Where |
 |---|---|
-| Code | branch `claude/vibrant-wozniak-ln6gwo-j6o29r` (`main` is far behind; not merged) |
+| Code | branch `main` |
 | Folder on the Windows PC used | `Downloads\3Dprinting` |
 | App | http://localhost:8000 (that computer only) |
 | Public demo, made-up data | https://tandonayaan-glitch.github.io/printing/ (branch `gh-pages`) |
@@ -126,7 +128,8 @@ A fresh clone starts empty: create an account, or run `--set-google` again.
 - Nothing has been tried on a real A1.
 - The position is worked out from what A1 Studio sends, never measured.
 - Home moves all axes, then goes to X128 Y128 Z100. The plate must be empty.
-- A queue cannot run unattended: a person has to clear the plate after each copy.
+- A queue waits for a person to clear the plate after each copy, unless an item
+  is ticked **Start without me** (see above). A1 Studio cannot see the plate.
 - Fix-it steps and most maintenance intervals are general advice, not Bambu's.
 
 ## Run and test (Windows)
@@ -150,8 +153,8 @@ cd backend; ..\.venv\Scripts\python.exe -m pytest
 cd frontend; npm run check
 ```
 
-Last results (Linux): 221 backend tests passed, 18 frontend tests passed,
-`tools/e2e.sh` passed. The newest changes have not been run on Windows.
+Last results (Linux, 2027-01-01): 261 backend tests passed, 21 frontend tests
+passed, `tools/e2e.sh` passed. The newest changes have not been run on Windows.
 
 The demo does not update itself: run `python frontend/demo/build.py`, then put
 `frontend/demo/dist/a1-studio-demo.html` on `gh-pages` as `index.html`.
