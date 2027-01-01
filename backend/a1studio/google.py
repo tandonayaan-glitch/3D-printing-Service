@@ -1,4 +1,4 @@
-"""Optional "Sign in with Google" for exactly one allowed address.
+"""Optional "Sign in with Google" for a short list of allowed addresses.
 
 While it is switched on, password sign-in and first-run setup are refused. The
 settings (including the allowed address) live only in the local database and are
@@ -21,6 +21,7 @@ from .security import SecretBox
 
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
+MAX_ACCOUNTS = 5
 ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 CALLBACK_PATH = "/api/auth/google/callback"
 PENDING_SECONDS = 600
@@ -45,6 +46,22 @@ def normalise_url(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc.lower()}"
 
 
+def parse_addresses(text: str) -> list[str]:
+    """One or more addresses separated by commas or spaces, in lower case."""
+    found = list(dict.fromkeys(text.replace(",", " ").lower().split()))
+    if not 1 <= len(found) <= MAX_ACCOUNTS:
+        raise ValueError(f"Enter 1 to {MAX_ACCOUNTS} email addresses")
+    for address in found:
+        if address.count("@") != 1 or "." not in address.split("@")[1] or not address.split("@")[0]:
+            raise ValueError(f"{address} is not an email address")
+    return found
+
+
+def allowed(config: dict) -> list[str]:
+    # Settings saved by earlier versions hold a single "email".
+    return config.get("emails") or [config["email"]]
+
+
 class GoogleSignIn:
     def __init__(self, db: Database, box: SecretBox):
         self.db, self.box = db, box
@@ -55,18 +72,18 @@ class GoogleSignIn:
         return self.db.get_setting("google") or None
 
     def save(self, client_id: str, client_secret: str, email: str, url: str) -> str:
-        """Switch Google sign-in on and sign everyone out. Returns the redirect URI."""
+        """Switch Google sign-in on and sign everyone out. Returns the redirect URI.
+
+        `email` may list several addresses; they all share the same printer and data."""
         client_id, client_secret = client_id.strip(), client_secret.strip()
-        email = email.strip().lower()
+        emails = parse_addresses(email)
         if not client_id.endswith(".apps.googleusercontent.com"):
             raise ValueError("The client ID ends in .apps.googleusercontent.com")
         if not client_secret:
             raise ValueError("Enter the client secret")
-        if email.count("@") != 1 or " " in email or "." not in email.split("@")[1]:
-            raise ValueError("Enter one email address")
         url = normalise_url(url)
         self.db.set_setting("google", {"client_id": client_id, "secret": self.box.encrypt(client_secret),
-                                       "email": email, "url": url})
+                                       "emails": emails, "url": url})
         self.db.execute("DELETE FROM sessions")
         return url + CALLBACK_PATH
 
@@ -110,7 +127,7 @@ class GoogleSignIn:
                 or claims.get("nonce") != nonce or float(claims.get("exp", 0)) < time.time()):
             raise SignInRefused("Google's answer was not meant for this sign-in")
         email = str(claims.get("email", "")).lower()
-        if claims.get("email_verified") is not True or email != config["email"]:
+        if claims.get("email_verified") is not True or email not in allowed(config):
             raise SignInRefused(f"{email or 'An unknown account'} is not allowed", email)
         return email
 

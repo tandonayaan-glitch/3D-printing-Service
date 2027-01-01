@@ -107,3 +107,25 @@ def test_switching_google_off_does_not_open_setup_to_strangers(services):
     with TestClient(create_app(services, background=False), client=("192.168.1.50", 1)) as c:
         for token in (None, ""):
             assert c.post("/api/auth/setup", json={**body, "setup_token": token}).status_code == 403
+
+
+@pytest.mark.parametrize("email", ["first@example.org", "second@example.net"])
+def test_each_listed_account_gets_in_and_shares_the_data(client, services, monkeypatch, email):
+    services.google.save(CLIENT, "test-secret", "First@Example.org, second@example.net", "http://localhost:8000")
+    claims = {"iss": "https://accounts.google.com", "aud": CLIENT, "email": email, "email_verified": True}
+    monkeypatch.setattr(services.google, "_exchange", lambda config, code, verifier: dict(claims))
+    assert sign_in(client, claims).headers["location"] == "/"
+    assert client.get("/api/auth/state").json()["username"] == email
+    assert [s["account"] for s in client.get("/api/auth/sessions").json()] == [email]
+    assert sign_in(client, claims, email="third@example.org").headers["location"] == "/?signin=refused"
+
+
+def test_settings_from_an_older_version_still_work(services):
+    from a1studio.google import allowed
+    assert allowed({"email": "old@example.org"}) == ["old@example.org"]
+
+
+@pytest.mark.parametrize("bad", ["", "nobody", "a@b", "@example.org", " ".join(f"u{n}@example.org" for n in range(6))])
+def test_bad_address_lists_are_refused(services, bad):
+    with pytest.raises(ValueError):
+        services.google.save(CLIENT, "test-secret", bad, "http://localhost:8000")

@@ -135,6 +135,9 @@ MIGRATIONS: list[str] = [
     UPDATE maintenance SET task='Wash build plate with dish soap', interval_prints=10, interval_hours=NULL
         WHERE task='Clean build plate';
     """,
+    """
+    ALTER TABLE sessions ADD COLUMN account TEXT NOT NULL DEFAULT ''
+    """,
 ]
 
 

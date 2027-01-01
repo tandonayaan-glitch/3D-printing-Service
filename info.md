@@ -200,6 +200,10 @@ gateways use `/api/gateway/v1/*` with tokens.
     cannot see whether the part came off. Owner asked for it to start the next
     print; told that needs their explicit acceptance of printing into a stuck part.
 
+18. Several Google accounts (owner asked for two, sharing one dashboard; the
+    addresses are entered on the owner's computer, never committed), touch and
+    home-screen support, shorter dashboard, queue time fix.
+
 ## Owner preferences and decisions
 
 - Wants a modern, rounded, colourful look and realistic A1 + **AMS lite** drawings.

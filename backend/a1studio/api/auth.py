@@ -89,7 +89,7 @@ def state(request: Request):
     configured = bool(google) or s.auth.is_configured()
     username = None
     if session and google:
-        username = google["email"]
+        username = session["account"] or "Google account"
     elif session:
         user = s.db.one("SELECT username FROM users")
         username = user["username"] if user else None
@@ -175,7 +175,7 @@ def google_callback(request: Request, state: str = "", code: str = ""):
         response = RedirectResponse("/?signin=refused", 303)
     else:
         response = RedirectResponse("/", 303)
-        token, _ = s.auth.create_session()
+        token, _ = s.auth.create_session(email)
         _set_cookie(request, response, token)
         _record(request, email, "google", True)
         s.db.event("auth", "info", f"Signed in with Google as {email}")

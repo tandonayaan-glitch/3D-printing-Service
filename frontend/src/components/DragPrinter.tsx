@@ -15,7 +15,7 @@ const points = (...list: [number, number][]) => list.map((p) => p.join(',')).joi
 /** A box in the drawing: front, top and right faces. */
 function Block({ x, d, h, w, deep, tall, faces }: { x: number; d: number; h: number; w: number; deep: number; tall: number; faces: [string, string, string] }) {
   return (
-    <g>
+    <g stroke="#000" strokeOpacity={0.18} strokeWidth={0.7} strokeLinejoin="round">
       <polygon points={points(project(x, d, h), project(x + w, d, h), project(x + w, d, h + tall), project(x, d, h + tall))} fill={faces[0]} />
       <polygon points={points(project(x, d, h + tall), project(x + w, d, h + tall), project(x + w, d + deep, h + tall), project(x, d + deep, h + tall))} fill={faces[1]} />
       <polygon points={points(project(x + w, d, h), project(x + w, d + deep, h), project(x + w, d + deep, h + tall), project(x + w, d, h + tall))} fill={faces[2]} />
@@ -23,8 +23,11 @@ function Block({ x, d, h, w, deep, tall, faces }: { x: number; d: number; h: num
   );
 }
 
-const SILVER: [string, string, string] = ['#d5d8dd', '#eef0f3', '#a9aeb7'];
-const DARK: [string, string, string] = ['#4b4f57', '#666b74', '#35383f'];
+const SILVER: [string, string, string] = ['url(#alu)', 'url(#alu-top)', 'url(#alu-side)'];
+const DARK: [string, string, string] = ['url(#dark)', 'url(#dark-top)', 'url(#dark-side)'];
+const shade = (id: string, ...stops: string[]) => (
+  <linearGradient id={id} x1="0" y1="0" x2="1" y2="0">{stops.map((colour, i) => <stop key={i} offset={i / (stops.length - 1)} stopColor={colour} />)}</linearGradient>
+);
 const smooth = { transition: 'transform .35s ease' };
 
 /**
@@ -85,6 +88,17 @@ export function DragPrinter({ disabled, move, home, position }: {
         }}
         onPointerUp={() => void release()} onPointerCancel={() => setDrag(null)}>
         <defs>
+          {shade('alu', '#b7bcc4', '#eef0f4', '#d3d7dd', '#b4b9c1')}
+          {shade('alu-top', '#f7f8fa', '#ffffff', '#e4e7ec')}
+          {shade('alu-side', '#9aa0a9', '#7f858f')}
+          {shade('dark', '#3b3e45', '#5d626b', '#3b3e45')}
+          {shade('dark-top', '#6a6f79', '#848a95')}
+          {shade('dark-side', '#2c2e34', '#202227')}
+          {shade('brass', '#8f6a22', '#f3d27a', '#a97e2c')}
+          {shade('steel', '#6b7079', '#e8eaee', '#6b7079')}
+          <linearGradient id="sheen" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="0.5" stopColor="#fff" stopOpacity="0.16" /><stop offset="0.62" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
           <pattern id="plate" width="7" height="7" patternUnits="userSpaceOnUse">
             <rect width="7" height="7" fill="#45474e" /><circle cx="2" cy="2" r="0.9" fill="#70737c" /><circle cx="5.5" cy="5" r="0.7" fill="#2f3137" />
           </pattern>
@@ -97,7 +111,9 @@ export function DragPrinter({ disabled, move, home, position }: {
         {[-34, 268].map((px) => (
           <g key={px}>
             <Block x={px} d={POSTS} h={14} w={22} deep={24} tall={332} faces={SILVER} />
-            <line x1={project(px + 11, POSTS, 30)[0]} y1={project(px + 11, POSTS, 30)[1]} x2={project(px + 11, POSTS, 336)[0]} y2={project(px + 11, POSTS, 336)[1]} stroke="#656a73" strokeWidth={3} strokeDasharray="2 2" />
+            <polygon points={points(project(px + 8, POSTS, 30), project(px + 14, POSTS, 30), project(px + 14, POSTS, 336), project(px + 8, POSTS, 336))} fill="url(#steel)" />
+            <line x1={project(px + 11, POSTS, 30)[0]} y1={project(px + 11, POSTS, 30)[1]} x2={project(px + 11, POSTS, 336)[0]} y2={project(px + 11, POSTS, 336)[1]} stroke="#3f434b" strokeWidth={6} strokeDasharray="1 3" opacity={0.6} />
+            {[52, 188, 324].map((h) => <g key={h}><circle cx={project(px + 4, POSTS, h)[0]} cy={project(px + 4, POSTS, h)[1]} r={2.4} fill="url(#steel)" /><circle cx={project(px + 4, POSTS, h)[0]} cy={project(px + 4, POSTS, h)[1]} r={0.9} fill="#33363d" /></g>)}
             <Block x={px - 3} d={POSTS - 3} h={346} w={28} deep={30} tall={18} faces={DARK} />
             <Block x={px - 4} d={POSTS - 4} h={14} w={30} deep={32} tall={34} faces={DARK} />
           </g>
@@ -112,6 +128,8 @@ export function DragPrinter({ disabled, move, home, position }: {
           <Block x={96} d={96} h={9} w={64} deep={64} tall={6} faces={DARK} />
           <polygon points={points(bed(0, 0), bed(256, 0), bed(256, 256), bed(0, 256))} transform="translate(0 7)" fill="#b8621f" />
           <polygon points={points(bed(0, 0), bed(256, 0), bed(256, 256), bed(0, 256))} fill="url(#plate)" stroke={lit('y') === 'none' ? '#2a2c31' : lit('y')} strokeWidth={drag?.axis === 'y' ? 4 : 1} />
+          <polygon points={points(bed(0, 0), bed(256, 0), bed(256, 256), bed(0, 256))} fill="url(#sheen)" pointerEvents="none" />
+          {[[8, 8], [248, 8], [248, 248], [8, 248]].map(([bx, by]) => <circle key={`${bx}-${by}`} cx={bed(bx, by)[0]} cy={bed(bx, by)[1]} r={2.6} fill="url(#steel)" />)}
           <polygon points={points(bed(10, 10), bed(246, 10), bed(246, 246), bed(10, 246))} fill="none" stroke="#9499a3" strokeWidth={1} opacity={0.5} />
           <polygon points={points(bed(100, 0), bed(156, 0), bed(156, -16), bed(100, -16))} fill="#3a3c42" />
           <text x={bed(128, 40)[0]} y={bed(128, 40)[1]} textAnchor="middle" fontSize={15} fontWeight={600} fill="#fff" pointerEvents="none">⤢ Bed (Y)</text>
@@ -122,8 +140,10 @@ export function DragPrinter({ disabled, move, home, position }: {
         {/* touchscreen, front right */}
         <g pointerEvents="none">
           <Block x={226} d={-92} h={-8} w={84} deep={20} tall={46} faces={SILVER} />
-          <polygon points={points(project(233, -92, -2), project(303, -92, -2), project(303, -92, 32), project(233, -92, 32))} fill="#0b0c0f" />
-          <text x={project(268, -92, 10)[0]} y={project(268, -92, 10)[1]} textAnchor="middle" fontSize={13} fill="#8d90ff">A1</text>
+          <polygon points={points(project(233, -92, -2), project(303, -92, -2), project(303, -92, 32), project(233, -92, 32))} fill="#0b0c0f" stroke="#2b2e36" strokeWidth={2} strokeLinejoin="round" />
+          <text x={project(268, -92, 17)[0]} y={project(268, -92, 17)[1]} textAnchor="middle" fontSize={11} fontWeight={700} fill="#8d90ff">A1 Studio</text>
+          <polygon points={points(project(242, -92, 5), project(294, -92, 5), project(294, -92, 9), project(242, -92, 9))} fill="#2b2e36" />
+          <polygon points={points(project(242, -92, 5), project(274, -92, 5), project(274, -92, 9), project(242, -92, 9))} fill="#34d399" />
         </g>
 
         {/* where the nozzle is over the plate */}
@@ -151,7 +171,10 @@ export function DragPrinter({ disabled, move, home, position }: {
           <Block x={-18} d={NOZZLE_DEPTH - 6} h={BED_TOP + 13} w={36} deep={18} tall={13} faces={DARK} />
           <circle cx={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[0]} cy={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[1]} r={16} fill="#17181c" stroke={lit('x')} strokeWidth={3} />
           <circle cx={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[0]} cy={project(0, NOZZLE_DEPTH - 6, BED_TOP + 68)[1]} r={9} fill="none" stroke="#e5b80b" strokeWidth={2.5} />
-          <path d={`M ${nozzle[0] - 8} ${nozzle[1] - 13} h 16 l -6 13 h -4 z`} fill="#c99a45" />
+          {/* heatsink fins, heater block and brass nozzle */}
+          {[0, 1, 2].map((n) => <rect key={n} x={nozzle[0] - 11} y={nozzle[1] - 27 + n * 4} width={22} height={2.4} rx={1} fill="url(#steel)" />)}
+          <rect x={nozzle[0] - 9} y={nozzle[1] - 15} width={18} height={5} rx={1.5} fill="url(#dark)" />
+          <path d={`M ${nozzle[0] - 7} ${nozzle[1] - 10} h 14 l -5 10 h -4 z`} fill="url(#brass)" />
           <text x={project(0, NOZZLE_DEPTH - 6, BED_TOP + 36)[0]} y={project(0, NOZZLE_DEPTH - 6, BED_TOP + 36)[1]} textAnchor="middle" fontSize={13} fontWeight={600} fill="#2b2d33" pointerEvents="none">↔ X</text>
         </g>
       </svg>

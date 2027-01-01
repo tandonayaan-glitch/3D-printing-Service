@@ -24,7 +24,7 @@ def main() -> None:
     parser.add_argument("--set-account", action="store_true",
                         help="create or replace the administrator's username and password")
     parser.add_argument("--set-google", action="store_true",
-                        help="allow only one Google account to sign in (switches passwords off)")
+                        help="allow only chosen Google accounts to sign in (switches passwords off)")
     parser.add_argument("--disable-google", action="store_true",
                         help="switch Google sign-in off and use the username and password again")
     parser.add_argument("--tls-cert", help="serve HTTPS with this certificate (PEM)")
@@ -63,7 +63,7 @@ def main() -> None:
         try:
             redirect = services.google.save(
                 input("Google client ID: "), getpass.getpass("Google client secret (hidden): "),
-                input("The only email address allowed in: "),
+                input("Email addresses allowed in (separate with commas): "),
                 input("Address you open A1 Studio at [http://localhost:8000]: ") or "http://localhost:8000",
             )
         except ValueError as exc:

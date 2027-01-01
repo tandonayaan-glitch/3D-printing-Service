@@ -166,12 +166,12 @@ class AuthService:
             user["username"].encode(), username.strip().encode()
         )
 
-    def create_session(self) -> tuple[str, str]:
+    def create_session(self, account: str = "") -> tuple[str, str]:
         token, csrf, now = secrets.token_urlsafe(32), secrets.token_urlsafe(32), time.time()
         self.db.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
         self.db.execute(
-            "INSERT INTO sessions(token_hash,csrf,created_at,last_seen,expires_at) VALUES(?,?,?,?,?)",
-            (_digest(token), csrf, now, now, now + self.session_seconds),
+            "INSERT INTO sessions(token_hash,csrf,created_at,last_seen,expires_at,account) VALUES(?,?,?,?,?,?)",
+            (_digest(token), csrf, now, now, now + self.session_seconds, account),
         )
         return token, csrf
 
@@ -192,12 +192,12 @@ class AuthService:
     def sessions(self, token: str) -> list[dict]:
         """Who is signed in now, without anything that could be used to sign in."""
         rows = self.db.all(
-            "SELECT token_hash, created_at, last_seen FROM sessions "
+            "SELECT token_hash, created_at, last_seen, account FROM sessions "
             "WHERE expires_at >= ? AND last_seen >= ? ORDER BY last_seen DESC",
             (time.time(), time.time() - self.idle_seconds))
         mine = _digest(token)
         return [{"created_at": r["created_at"], "last_seen": r["last_seen"],
-                 "current": r["token_hash"] == mine} for r in rows]
+                 "account": r["account"], "current": r["token_hash"] == mine} for r in rows]
 
     def end_other_sessions(self, token: str) -> None:
         self.db.execute("DELETE FROM sessions WHERE token_hash != ?", (_digest(token),))

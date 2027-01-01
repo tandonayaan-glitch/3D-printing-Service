@@ -79,6 +79,18 @@ wrong passwords and limits line length. Dependencies had no known flaws and no
 password or key was found in the history. Still true: plain HTTP on the LAN
 unless TLS is set up.
 
+## Later on 2027-01-01
+
+- Google sign-in takes up to five addresses (comma separated). Existing
+  one-address settings keep working; run `--set-google` again to add the second.
+  Never write the addresses into the repository.
+- Queue time counts only what is left of the running copy.
+- Phone and tablet: bigger touch targets, add to home screen (manifest and
+  icons), no floating progress badge, Clear bed panel no longer hidden behind
+  the tab bar.
+- Dashboard is short; the rest is behind **More**.
+- More detailed motion and hit-point drawings.
+
 ## Where things are
 
 | What | Where |
@@ -87,7 +99,7 @@ unless TLS is set up.
 | Folder on the Windows PC used | `Downloads\3Dprinting` |
 | App | http://localhost:8000 (that computer only) |
 | Public demo, made-up data | https://tandonayaan-glitch.github.io/printing/ (branch `gh-pages`) |
-| Sign-in | Google only, one approved address, set up on that PC with `run.py --set-google` |
+| Sign-in | Google only, the addresses the owner enters on that PC with `run.py --set-google` (up to five, one shared dashboard) |
 | Google Cloud project for the keys | `A1 Studio Login` (leave every other project alone) |
 
 The account, keys, library and history are in `data/`, which is **not** in Git.
@@ -145,7 +157,7 @@ cd backend; ..\.venv\Scripts\python.exe -m pytest
 cd frontend; npm run check
 ```
 
-Last results (Linux, 2027-01-01): 261 backend tests passed, 21 frontend tests
+Last results (Linux, 2027-01-01): 270 backend tests passed, 21 frontend tests
 passed, `tools/e2e.sh` passed. The newest changes have not been run on Windows.
 
 The demo does not update itself: run `python frontend/demo/build.py`, then put

@@ -47,6 +47,8 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 - **Clear bed (experimental):** push a finished part off with the toolhead.
   Never tried on a real A1; locked on a real printer until you have watched a dry run.
 - How bed clearing works: [work.md](work.md).
+- **On a phone or tablet:** bigger touch targets; use the browser's "Add to home
+  screen" to open it like an app.
 - **Live view:** camera beside a 3D view drawn from your sliced file.
 - **Find my printer:** fills in the address and serial number.
 - **What to buy or install:** [needed/needed.md](needed/needed.md).
@@ -118,7 +120,9 @@ A self-contained demo of the interface with fake data:
 
 ## Sign in with Google only
 
-One Google account may sign in; passwords are switched off while this is on.
+Only the Google accounts you list may sign in (up to five); passwords are switched
+off while this is on. Everyone signed in sees the same dashboard, printer, queue
+and files, and can control the printer.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
    create an OAuth client of type **Web application**, with the authorised redirect

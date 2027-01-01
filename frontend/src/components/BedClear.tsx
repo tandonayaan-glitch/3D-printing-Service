@@ -1,5 +1,6 @@
 import { ArrowDownToLine, ArrowUpToLine, Eraser, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { hitPlan } from '../lib/clear';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
@@ -22,7 +23,8 @@ export function BedClear() {
       <button className="btn" onClick={() => setOpen(true)} aria-label="Clear bed" title="Push the finished part off the bed">
         <Eraser size={14} aria-hidden /><span className="hidden sm:inline">Clear bed</span>
       </button>
-      {open && <Panel close={() => setOpen(false)} />}
+      {/* On the body: inside the top bar it would sit under the phone's tab bar. */}
+      {open && createPortal(<Panel close={() => setOpen(false)} />, document.body)}
     </>
   );
 }
