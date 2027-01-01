@@ -28,6 +28,9 @@ from .printer.manager import PrinterManager
 # A file transfer starts nothing, so a failed one is safe to repeat.
 UPLOAD_TRIES = 3
 UPLOAD_WAIT_S = 5.0
+# After a finished print the head goes here, so its position is known again.
+PARK_X, PARK_Y, PARK_Z = 0.0, 255.0, 200.0
+PARK_TOP = 250.0          # used when the part's height is not known
 # Extra time after a bed clear's estimate before anything else may be sent.
 CLEAR_MARGIN_S = 30.0
 
@@ -405,7 +408,9 @@ class JobService:
     # -- engine --------------------------------------------------------------
     def tick(self) -> None:
         """Start the next queued copy if, and only if, every condition holds."""
-        if self.paused or self.monitor.open_print():
+        if self.monitor.open_print() or self._park():
+            return
+        if self.paused or self.control.motion_busy_for():
             return
         if pending := self.db.get_setting("failed_clear"):
             self._clear_failed_tick(pending)
@@ -437,6 +442,7 @@ class JobService:
         item = self.db.one("SELECT * FROM queue WHERE id=?", (record["queue_id"] or -1,))
         outcome = record["state"]
         self._position_after(record)
+        self._plan_park(record)
         if item:
             completed = item["completed"] + (outcome == "success")
             failed = item["failed"] + (outcome == "failed")
@@ -458,6 +464,36 @@ class JobService:
                 self.monitor.notify("queue", "info", "This file clears the bed: starting the next copy unchecked")
         elif not self.paused and self.next_item():
             self.monitor.notify("queue", "warning", "Queue is waiting: clear the build plate and confirm")
+
+    # -- parking -------------------------------------------------------------
+    def _plan_park(self, record: dict) -> None:
+        """Only a move: nothing is pushed off. It is sent from the background loop."""
+        if record["state"] != "success":
+            return
+        height = None
+        if record["source"] == "studio" and record["file_id"]:
+            try:
+                height = self.library.plate(self.library.get(record["file_id"]), record["plate"] or 1).get("max_z")
+            except KeyError:
+                pass
+        # Above the part, in case it is still there.
+        z = PARK_TOP if not height else min(max(PARK_Z, height + eject.CLEARANCE), PARK_TOP)
+        self.db.set_setting("park_z", z)
+
+    def _park(self) -> bool:
+        """Send the planned park move. True if the printer is now busy with it."""
+        z = self.db.get_setting("park_z")
+        status = self.manager.status()
+        if not z or not status["connected"] or status["telemetry"]["gcode_state"] not in IDLE_STATES:
+            return False
+        self.db.set_setting("park_z", None)
+        try:
+            self.control.move_absolute({"x": PARK_X, "y": PARK_Y, "z": z}, confirm=True)
+        except (Refused, NeedsConfirmation) as exc:
+            # Not homed, say. Parking is a convenience: it never holds the queue up.
+            self.monitor.notify("print", "warning", f"Could not park after the print: {exc}")
+            return False
+        return True
 
     def _clears_itself(self, item: dict | None, record: dict) -> bool:
         """The owner said this file removes its own part, and it ran to the end while watched."""

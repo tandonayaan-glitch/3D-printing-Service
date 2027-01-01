@@ -3,11 +3,13 @@ import pytest
 from a1studio.errors import NeedsConfirmation, Refused
 
 
-def finish(services, sim):
+def finish(services, sim, park=False):
     """Drive the simulator from PREPARE to FINISH."""
     for _ in range(400):
         sim.step(30)
         if services.manager.state.gcode_state in ("FINISH", "FAILED"):
+            if not park:  # parking has its own tests; here only the queue is of interest
+                services.db.set_setting("park_z", None)
             return
     raise AssertionError("print never finished")
 

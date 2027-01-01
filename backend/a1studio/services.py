@@ -77,6 +77,7 @@ class Services:
         seed_maintenance(self.db)
         # A restart invalidates any earlier "plate is clear" and never resumes on its own.
         self.control.set_plate_clear(False)
+        self.db.set_setting("park_z", None)  # never move on the strength of an old print
         self.jobs.set_paused(True, "A1 Studio was restarted; review the printer, then resume")
         self.recovery.restarted()
 

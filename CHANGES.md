@@ -116,6 +116,13 @@ unless TLS is set up.
 - Dashboard is short; the rest is behind **More**.
 - More detailed motion and hit-point drawings.
 
+## Park after every print
+
+After a print finishes, the head moves to X 0, Y 255, Z 200 (higher above tall
+parts, Z 250 if the height is unknown) so the app knows the position again. It
+does **not** clear the bed: the owner's G-code knocks the part off. Skipped if
+the printer is not homed. No ESP32 is needed. Never run on a real A1.
+
 ## Where things are
 
 | What | Where |

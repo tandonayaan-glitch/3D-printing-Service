@@ -95,6 +95,12 @@ Example, 200 mm part:
 - Clear bed never starts by itself, except for failed queue prints if you turn
   that on (below).
 
+## After every print: park only
+
+When a print finishes, the head moves to X 0, Y 255, Z 200 (higher above tall
+parts) so the position is known again. Nothing is pushed off; the part is removed
+by your file's own G-code. The Pi keeps the position; no ESP32 is needed.
+
 ## Starting prints automatically
 
 This is a separate queue option, **Start without me, first copy included**, for
