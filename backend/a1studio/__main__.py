@@ -63,7 +63,7 @@ def main() -> None:
         try:
             redirect = services.google.save(
                 input("Google client ID: "), getpass.getpass("Google client secret (hidden): "),
-                input("The only email address allowed in: "),
+                input("Email addresses allowed in (commas between them): "),
                 input("Address you open A1 Studio at [http://localhost:8000]: ") or "http://localhost:8000",
             )
         except ValueError as exc:

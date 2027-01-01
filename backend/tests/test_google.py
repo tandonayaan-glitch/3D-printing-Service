@@ -107,3 +107,10 @@ def test_switching_google_off_does_not_open_setup_to_strangers(services):
     with TestClient(create_app(services, background=False), client=("192.168.1.50", 1)) as c:
         for token in (None, ""):
             assert c.post("/api/auth/setup", json={**body, "setup_token": token}).status_code == 403
+
+
+def test_two_accounts_can_be_allowed(client, google, services):
+    services.google.save(CLIENT, "test-secret", f"{ALLOWED}, Second@example.org", "http://localhost:8000")
+    for email in (ALLOWED, "second@example.org"):
+        assert sign_in(client, google, email=email).headers["location"] == "/"
+    assert sign_in(client, google, email="third@example.org").headers["location"] == "/?signin=refused"

@@ -57,16 +57,17 @@ class GoogleSignIn:
     def save(self, client_id: str, client_secret: str, email: str, url: str) -> str:
         """Switch Google sign-in on and sign everyone out. Returns the redirect URI."""
         client_id, client_secret = client_id.strip(), client_secret.strip()
-        email = email.strip().lower()
+        # One address, or several separated by commas: all get the same full access.
+        emails = [e.strip().lower() for e in email.split(",") if e.strip()]
         if not client_id.endswith(".apps.googleusercontent.com"):
             raise ValueError("The client ID ends in .apps.googleusercontent.com")
         if not client_secret:
             raise ValueError("Enter the client secret")
-        if email.count("@") != 1 or " " in email or "." not in email.split("@")[1]:
-            raise ValueError("Enter one email address")
+        if not emails or any(e.count("@") != 1 or " " in e or "." not in e.split("@")[1] for e in emails):
+            raise ValueError("Enter email addresses, separated by commas")
         url = normalise_url(url)
         self.db.set_setting("google", {"client_id": client_id, "secret": self.box.encrypt(client_secret),
-                                       "email": email, "url": url})
+                                       "email": emails[0], "emails": emails, "url": url})
         self.db.execute("DELETE FROM sessions")
         return url + CALLBACK_PATH
 
@@ -110,7 +111,7 @@ class GoogleSignIn:
                 or claims.get("nonce") != nonce or float(claims.get("exp", 0)) < time.time()):
             raise SignInRefused("Google's answer was not meant for this sign-in")
         email = str(claims.get("email", "")).lower()
-        if claims.get("email_verified") is not True or email != config["email"]:
+        if claims.get("email_verified") is not True or email not in config.get("emails", [config["email"]]):
             raise SignInRefused(f"{email or 'An unknown account'} is not allowed", email)
         return email
 

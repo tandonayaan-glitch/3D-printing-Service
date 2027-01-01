@@ -20,6 +20,13 @@ Other chats may push to the same branch: pull before you start and again before
 you push, and never force-push.
 ```
 
+## Sign-in: two accounts, and a screen on the demo
+
+Google sign-in can allow several addresses (same access each). The public demo
+asks for one of the addresses in `data/demo-access.json` (not committed). Build
+it on the computer that has that file, or the demo has no sign-in screen. The
+screen only deters casual visitors: a static page can be bypassed.
+
 ## Shortcuts, costs, calendar, clear history
 
 Dashboard shortcut buttons, and pages for **Print costs** (your price per kg),
