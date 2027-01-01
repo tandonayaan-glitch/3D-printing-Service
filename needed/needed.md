@@ -78,6 +78,15 @@ No printing, files or camera.
 Steps are in [gateway/esp32/README.md](../gateway/esp32/README.md). The firmware
 compiles but has never run on a board.
 
+## Shopping list: queue only, on an ESP32
+
+Loops prints with your computer off ([queue32/README.md](../queue32/README.md)).
+Never run on a real board.
+
+- [ ] **ESP32-S3-DevKitC-1, N8R8** (8 MB flash, 8 MB PSRAM). N16R8 is also fine.
+- [ ] USB **data** cable that fits the board (some cables only charge).
+- [ ] USB charger (5 V, 1 A or more) to power it.
+
 ## Optional extras
 
 | Item | What for |
