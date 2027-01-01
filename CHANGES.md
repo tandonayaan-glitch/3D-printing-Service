@@ -62,6 +62,8 @@ known to have left a part. Not tried on a real A1 from here.
 included ([server/README.md](server/README.md)). Syntax-checked only; never run on
 a device. The gateway still never queues.
 
+The app has a **Setup guide** page (menu, System) that shows server/README.md.
+
 ## Where things are
 
 | What | Where |
