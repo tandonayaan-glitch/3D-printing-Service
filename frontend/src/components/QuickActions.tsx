@@ -10,7 +10,7 @@ import { Card, useCan } from './ui';
 const PREHEAT = ['PLA', 'PETG', 'TPU', 'ABS'];
 
 /** One-tap jobs built from the same checked commands as the full controls. */
-export function QuickActions() {
+export function QuickActions({ printButtons = true }: { printButtons?: boolean }) {
   const { live, act } = useStore();
   const can = useCan();
   const t = live.status?.telemetry;
@@ -33,17 +33,17 @@ export function QuickActions() {
   return (
     <Card title="Quick actions" description={moveOff && !busy ? 'Press Home to use the park moves' : undefined}>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {group('Print and light', <>
-          {t?.gcode_state === 'PAUSE'
+        {group(printButtons ? 'Print and light' : 'Light and fan', <>
+          {printButtons && (t?.gcode_state === 'PAUSE'
             ? button('Resume print', CirclePlay, !can('print_control'), () => send('/control/resume', {}, 'Resuming'))
-            : button('Pause print', CirclePause, !can('print_control') || t?.gcode_state !== 'RUNNING', () => send('/control/pause', {}, 'Pausing'))}
+            : button('Pause print', CirclePause, !can('print_control') || t?.gcode_state !== 'RUNNING', () => send('/control/pause', {}, 'Pausing')))}
           {button(t?.light_on ? 'Light off' : 'Light on', Lightbulb, !can('light_control'), () => send('/control/light', { on: !t?.light_on }, 'Light changed'), t?.light_on ? 'text-warning' : '')}
           {button(t?.part_fan ? 'Fan off' : 'Fan 100%', Fan, !can('fan_control') || busy, () => send('/control/fan', { value: t?.part_fan ? 0 : 100 }, 'Fan changed'))}
           {live.status?.connected && can('camera') && <a className="btn" href="/api/camera/snapshot" download="a1-snapshot.jpg"><Camera size={14} aria-hidden />Snapshot</a>}
         </>)}
-        {group('Heat', <>
+        {group('Preheat', <>
           {PREHEAT.map((m) => (
-            <button key={m} className="btn" disabled={busy || !can('temperature_control')} onClick={() => send('/control/preheat', { material: m }, `Preheating for ${m}`)}><Flame size={14} className="text-warning" aria-hidden />Preheat {m}</button>
+            <button key={m} className="btn" disabled={busy || !can('temperature_control')} onClick={() => send('/control/preheat', { material: m }, `Preheating for ${m}`)}><Flame size={14} className="text-warning" aria-hidden /><span className="sr-only">Preheat </span>{m}</button>
           ))}
           {button('Cool down', Snowflake, busy || !can('temperature_control'), () => send('/control/cooldown', {}, 'Heaters and fan off'))}
         </>)}

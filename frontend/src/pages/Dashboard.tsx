@@ -1,4 +1,4 @@
-import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge, Layers, Lightbulb, ListOrdered, Pause, Play, Printer, Thermometer, Upload, X, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge, Layers, ListOrdered, Pause, Play, Printer, Thermometer, Upload, X, type LucideIcon } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
@@ -34,7 +34,7 @@ const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="min-w-0"><div className="label">{label}</div><div className="truncate text-[15px] font-semibold tabular-nums">{children}</div></div>
 );
 
-function Hero({ t }: { t: Telemetry }) {
+function Hero({ t, waiting }: { t: Telemetry; waiting: number }) {
   const { live, act } = useStore();
   const can = useCan();
   const online = !!live.status?.connected;
@@ -47,15 +47,16 @@ function Hero({ t }: { t: Telemetry }) {
     : t.gcode_state === 'PREPARE' ? 'Preparing' : t.gcode_state === 'FINISH' ? 'Finished' : t.gcode_state === 'FAILED' ? 'Stopped' : 'Ready';
   const tone = !online ? 'neutral' : t.gcode_state === 'PAUSE' ? 'warning' : t.gcode_state === 'FAILED' ? 'critical' : 'good';
   const control = (path: string, body: Record<string, unknown> = {}) => act(path, body, { success: 'Accepted by printer', idempotent: true });
+  const loaded = t.trays.find((x) => x.id === t.active_tray);
   return (
     <Card className="overflow-hidden !p-0">
       <div className="grid gap-x-6 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
-        <div className="relative flex flex-col items-center justify-center border-b border-line bg-panel-2/60 p-4 lg:border-b-0 lg:border-r">
+        <div className="relative flex flex-col items-center justify-center border-t border-line bg-panel-2/60 p-4 lg:border-t-0 lg:border-r">
           <Printer3D t={t} online={online} preview={preview} className="w-full max-w-md" />
           <PrintPlayer onChange={setPreview} />
           <span className="absolute left-3 top-3 text-xs font-medium text-muted">Bambu Lab A1</span>
         </div>
-        <div className="flex min-w-0 flex-col gap-4 p-4 lg:pl-0 lg:pr-5">
+        <div className="order-first flex min-w-0 flex-col gap-4 p-4 lg:order-none lg:pl-0 lg:pr-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <Badge tone={tone}><i className="h-1.5 w-1.5 rounded-full bg-current" />{headline}</Badge>
@@ -76,8 +77,15 @@ function Hero({ t }: { t: Telemetry }) {
                 <Fact label="Speed">{t.speed_name ?? value(t.speed_percent, '%')}</Fact>
               </div>
             </>
+          ) : online ? (
+            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-panel-2 p-3">
+              <Fact label="Nozzle">{value(t.nozzle_temp, '°')}</Fact>
+              <Fact label="Bed">{value(t.bed_temp, '°')}</Fact>
+              <Fact label="Filament loaded">{loaded ? <span className="flex items-center gap-1.5"><i className="h-3 w-3 shrink-0 rounded-full border border-line-strong" style={{ background: loaded.color ?? 'transparent' }} />{loaded.material ?? 'Unknown'}</span> : 'None'}</Fact>
+              <Fact label="In the queue">{waiting ? `${waiting} job${waiting === 1 ? '' : 's'}` : 'Empty'}</Fact>
+            </div>
           ) : (
-            <p className="text-[13px] text-muted">{online ? 'Upload a sliced file, or pick one from the library.' : 'Live readings and controls appear once the printer answers.'}</p>
+            <p className="text-[13px] text-muted">Live readings and controls appear once the printer answers.</p>
           )}
           <div className="mt-auto flex flex-wrap gap-2">
             {busy && t.gcode_state === 'PAUSE'
@@ -86,9 +94,6 @@ function Hero({ t }: { t: Telemetry }) {
             {busy && <button className="btn-danger" disabled={!can('print_control')} onClick={() => control('/control/stop')}><CircleStop size={14} aria-hidden />Stop</button>}
             {!busy && online && <><Link className="btn-primary" to="/upload"><Upload size={14} aria-hidden />Upload a file</Link><Link className="btn" to="/library"><Printer size={14} aria-hidden />Print from library</Link></>}
             {!online && <Link className="btn-primary" to="/connectivity"><Cable size={14} aria-hidden />Connectivity</Link>}
-            <button className="btn" disabled={!can('light_control')} aria-pressed={!!t.light_on} onClick={() => control('/control/light', { on: !t.light_on })}>
-              <Lightbulb size={14} className={t.light_on ? 'text-warning' : ''} aria-hidden />Light {t.light_on ? 'off' : 'on'}
-            </button>
             <Link className="btn-ghost" to="/control">All controls</Link>
           </div>
         </div>
@@ -148,13 +153,13 @@ export default function Dashboard() {
       ))}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-        <Hero t={t} />
+        <Hero t={t} waiting={queue.data?.items.filter((i) => i.state !== 'done').length ?? 0} />
         <Card title="Camera" actions={open('/monitoring', 'Monitoring')} className="flex flex-col [&>div]:flex-1">
           <CameraView fill />
         </Card>
       </div>
 
-      <QuickActions />
+      <QuickActions printButtons={false} />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1.1fr)]">
         <Card title="Temperatures" icon={Thermometer} actions={open('/control', 'Set')}>

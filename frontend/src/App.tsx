@@ -259,11 +259,11 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
         </div>
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
           {NAV.map(([group, items]) => (
-            <div key={group} className={narrow ? 'border-t border-line py-1.5 first:border-0' : 'pt-3'}>
+            <div key={group} className={narrow ? 'border-t border-line py-1.5 first:border-0' : 'pt-2'}>
               {!narrow && <div className="label px-2 pb-1">{group}</div>}
               {items.map(({ path: to, label, icon: Icon }) => (
                 <NavLink key={to} to={to} end title={narrow ? label : undefined} aria-label={label} className={({ isActive }) =>
-                  `relative flex h-8 items-center gap-2.5 rounded-md text-[13px] font-medium transition-colors ${narrow ? 'justify-center' : 'px-2'} ${isActive ? 'bg-panel-2 text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
+                  `relative flex h-8 items-center gap-2.5 rounded-md lg:h-7 text-[13px] font-medium transition-colors ${narrow ? 'justify-center' : 'px-2'} ${isActive ? 'bg-panel-2 text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
                   {({ isActive }) => (<>
                     {isActive && <i className="absolute inset-y-1.5 -left-2 w-0.5 rounded-r bg-accent" />}
                     <Icon size={16} className={`shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />

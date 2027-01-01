@@ -326,7 +326,7 @@ export function createPrinter(host: HTMLElement, view: 'printer' | 'ams', onPick
   const camera = new THREE.PerspectiveCamera(30, 1.25, 1, 1000);
   const bounds = view === 'ams'
     ? { centre: new THREE.Vector3(0, HOLDER.y, 0), radius: 19.5, from: new THREE.Vector3(0.1, 0.22, 1) }
-    : { centre: new THREE.Vector3(10, 19, 3), radius: 30, from: new THREE.Vector3(0.22, 0.34, 1) };
+    : { centre: new THREE.Vector3(11.5, 19, 3), radius: 33, from: new THREE.Vector3(0.22, 0.34, 1) };
   camera.position.copy(bounds.from.normalize().multiplyScalar(bounds.radius / Math.sin(THREE.MathUtils.degToRad(15)))).add(bounds.centre);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(bounds.centre);
