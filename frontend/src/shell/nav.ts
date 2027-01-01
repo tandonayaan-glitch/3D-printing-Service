@@ -1,5 +1,5 @@
 import {
-  Activity, Wifi, ListChecks, Gauge, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
+  Activity, Camera, Crosshair, RefreshCw, Wifi, ListChecks, Gauge, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
   SlidersHorizontal, Smartphone, Terminal, Upload, Wrench, CircleDot, Layers3, Video, BookOpen, type LucideIcon,
 } from 'lucide-react';
 
@@ -17,8 +17,13 @@ export const NAV: [string, NavItem[]][] = [
     { path: '/filament', label: 'Filament', icon: Box, words: 'extruder load unload spool' },
     { path: '/nozzles', label: 'Nozzles', icon: CircleDot },
     { path: '/screen', label: 'Printer screen', icon: Smartphone, words: 'touchscreen settings' },
+  ]],
+  ['Printer settings', [
+    { path: '/ams-options', label: 'AMS options', icon: RefreshCw, words: 'auto refill retry spool insert startup remaining' },
+    { path: '/options', label: 'Print options', icon: ListChecks, words: 'sound recovery tangle clumping' },
+    { path: '/calibration', label: 'Calibration', icon: Crosshair, words: 'bed level vibration motor noise' },
+    { path: '/camera', label: 'Camera settings', icon: Camera, words: 'timelapse recording' },
     { path: '/network', label: 'Wi-Fi & device', icon: Wifi, words: 'network ip serial firmware sd card' },
-    { path: '/options', label: 'Print options', icon: ListChecks, words: 'calibration camera timelapse sound recovery tangle clumping' },
     { path: '/readings', label: 'All readings', icon: Gauge, words: 'details sensors capabilities everything' },
   ]],
   ['Prepare', [
@@ -42,5 +47,5 @@ export const NAV: [string, NavItem[]][] = [
 ];
 export const ITEMS = NAV.flatMap(([, items]) => items);
 /** Each part of the app has its own colour, used by the menu and its pages. */
-export const HUES: Record<string, string> = { Overview: '#6366f1', Printer: '#f97316', Prepare: '#ec4899', Insights: '#10b981', System: '#0ea5e9' };
+export const HUES: Record<string, string> = { Overview: '#6366f1', Printer: '#f97316', 'Printer settings': '#8b5cf6', Prepare: '#ec4899', Insights: '#10b981', System: '#0ea5e9' };
 export const hueOf = (path: string) => HUES[NAV.find(([, items]) => items.some((i) => i.path === path))?.[0] ?? 'Overview'];

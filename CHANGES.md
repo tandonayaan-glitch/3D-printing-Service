@@ -20,6 +20,11 @@ Other chats may push to the same branch: pull before you start and again before
 you push, and never force-push.
 ```
 
+## Printer settings menu
+
+The side menu has a **Printer settings** section: AMS options, Print options,
+Calibration, Camera settings, Wi-Fi & device and All readings.
+
 ## Newest (Not sure button, more menu entries)
 
 - The plate banner has **Not sure: clear the bed**.

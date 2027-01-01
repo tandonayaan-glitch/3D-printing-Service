@@ -1,4 +1,6 @@
-import { Activity, Camera, Gamepad2, Lock, SlidersHorizontal, Smartphone, Thermometer, Wifi } from 'lucide-react';
+import { Activity, Camera, Gamepad2, Layers3, Lock, SlidersHorizontal, Smartphone, Thermometer, Wifi } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AmsActions } from '../components/AmsActions';
 import { DeviceFacts, NetworkFacts, SCREEN_ONLY } from '../components/PrinterFacts';
 import { Calibration, CAMERA_OPTIONS, OptionRows, PRINT_OPTIONS } from '../components/PrinterOptions';
 import { Card, Disconnected, Page, Unavailable } from '../components/ui';
@@ -29,15 +31,43 @@ export function Network() {
 
 export function PrintOptions() {
   return (
-    <Page title="Print options and calibration" description="The switches from the printer's settings menu.">
+    <Page title="Print options" description="The switches from the printer's settings menu.">
       <Disconnected />
-      <Unavailable names={['print_options', 'calibration']} />
+      <Unavailable names={['print_options']} />
       <p className="tile text-[13px] text-muted">Nothing here has been tried on a real A1. The printer does not report which way a switch is set, so check its screen after changing one.</p>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Print options" icon={SlidersHorizontal}><OptionRows options={PRINT_OPTIONS} /></Card>
-        <Card title="Camera" icon={Camera}><OptionRows options={CAMERA_OPTIONS} /></Card>
-      </div>
+      <Card title="Print options" icon={SlidersHorizontal}><OptionRows options={PRINT_OPTIONS} /></Card>
+    </Page>
+  );
+}
+
+export function AmsOptions() {
+  return (
+    <Page title="AMS options" description="Retry a filament step, auto refill and when the AMS reads spools.">
+      <Disconnected />
+      <Unavailable names={['filament_change', 'print_options']} />
+      <Card title="AMS options" icon={Layers3}><AmsActions /></Card>
+      <p className="text-[13px]"><Link className="text-accent hover:underline" to="/ams">Slot colours and materials, load and unload</Link></p>
+    </Page>
+  );
+}
+
+export function CalibrationPage() {
+  return (
+    <Page title="Calibration" description="Bed levelling, vibration compensation and motor noise.">
+      <Disconnected />
+      <Unavailable names={['calibration']} />
       <Calibration />
+    </Page>
+  );
+}
+
+export function CameraOptions() {
+  return (
+    <Page title="Camera settings" description="Timelapse and recording on the printer.">
+      <Disconnected />
+      <Unavailable names={['print_options']} />
+      <Card title="Camera" icon={Camera}><OptionRows options={CAMERA_OPTIONS} /></Card>
+      <p className="text-[13px]"><Link className="text-accent hover:underline" to="/live">Watch the live view</Link></p>
     </Page>
   );
 }
