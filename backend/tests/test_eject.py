@@ -31,7 +31,7 @@ def test_tall_clear_parks_the_toolhead_and_hits_near_the_top_with_the_rail():
     assert (job["hit"], job["push_z"]) == (180, 155)  # the rail is 25 mm above the nozzle
     [block] = job["blocks"]
     lines = [line for line in block.splitlines() if line.startswith("G1")]
-    assert lines == ["G1 Z250 F600", "G1 X0 Y256 F4000", "G1 Z155 F600", "G1 Y0 F1200", "G1 Z250 F600"]
+    assert lines == ["G1 Z245 F600", "G1 X0 Y255 F4000", "G1 Z155 F600", "G1 Y0 F1200", "G1 Z245 F600"]
     assert eject.plan(200, "tall", hit=150)["push_z"] == 125
     for bad in (20, 199, 260):
         with pytest.raises(Refused, match="between"):
@@ -39,10 +39,49 @@ def test_tall_clear_parks_the_toolhead_and_hits_near_the_top_with_the_rail():
 
 
 @pytest.mark.parametrize("height", [31, 80, 200])
-def test_tall_clear_rises_to_z250_before_moving_sideways(height):
+def test_tall_clear_rises_before_moving_sideways(height):
     for dry_run in (False, True):
         lines = [line for line in eject.plan(height, "tall", dry_run=dry_run)["blocks"][0].splitlines() if line.startswith("G1")]
-        assert lines[:2] == ["G1 Z250 F600", "G1 X0 Y256 F4000"] and lines[-1] == "G1 Z250 F600"
+        assert lines[:2] == ["G1 Z245 F600", "G1 X0 Y255 F4000"] and lines[-1] == "G1 Z245 F600"
+
+
+def g1(block):
+    return [line for line in block.splitlines() if line.startswith("G1")]
+
+
+@pytest.mark.parametrize("height,style", [(1, "short"), (20, "short"), (31, "tall"), (200, "tall"), (0, "unsure")])
+def test_every_clear_starts_at_the_same_place_and_never_touches_the_plate(height, style):
+    for dry_run in (False, True):
+        job = eject.plan(height, style, dry_run=dry_run)
+        assert g1(job["blocks"][0])[:2] == ["G1 Z245 F600", "G1 X0 Y255 F4000"]
+        zs = [float(w[1:]) for b in job["blocks"] for line in g1(b) for w in line.split() if w[0] == "Z"]
+        assert min(zs) >= eject.MIN_NOZZLE_Z
+
+
+def test_not_sure_sweeps_low_and_slowly_and_crosses_only_up_high():
+    job = eject.plan(0, "unsure")
+    assert job["push_z"] == 2 and job["lanes"] == list(eject.LANES)
+    for block in job["blocks"]:
+        lines = g1(block)
+        assert "G1 Y0 F600" in lines and lines[-1] == "G1 Z245 F600"
+        height = 245
+        for line in lines:
+            words = line.split()
+            if words[1].startswith("Z"):
+                height = float(words[1][1:])
+            elif words[1].startswith("X"):
+                assert height == 245
+
+
+def test_cooling_can_be_skipped_but_is_said_out_loud(services, sim):
+    ready(sim, bed_temper=55)
+    with pytest.raises(Refused, match="cool"):
+        services.control.eject(0, "unsure", confirm=True)
+    with pytest.raises(NeedsConfirmation, match="Cooling is skipped"):
+        services.control.eject(0, "unsure", skip_cooling=True)
+    count = len(moves(sim))
+    services.control.eject(0, "unsure", confirm=True, skip_cooling=True)
+    assert len(moves(sim)) == count + len(eject.LANES)
 
 
 def test_dry_run_never_goes_below_the_top_of_the_part():
@@ -131,7 +170,7 @@ def test_short_clear_goes_to_where_the_part_is():
     centre = {"x_from": 118, "x_to": 138, "y_from": 110, "y_to": 146}
     job = eject.plan(10, "short", area=centre)
     assert job["lanes"] == [128]
-    assert "G1 X128 Y250" in job["blocks"][0] and "G1 Y0 " in job["blocks"][0]
+    assert "G1 X128 Y255" in job["blocks"][0] and "G1 Y0 " in job["blocks"][0]
     assert eject.plan(10, "short", area={**centre, "x_from": 20, "x_to": 120})["lanes"] == [36.7, 70, 103.3]
     with pytest.raises(Refused, match="back edge"):
         eject.plan(10, "short", area={**centre, "y_to": 250})
