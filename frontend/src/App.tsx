@@ -1,4 +1,4 @@
-import { Bell, CircleStop, FlaskConical, Maximize, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, LogOut, LayoutDashboard, Library, Palette, SlidersHorizontal } from 'lucide-react';
+import { Bell, CircleStop, FlaskConical, Maximize, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, LogOut, LayoutDashboard, Library, Palette, SlidersHorizontal, Layers3, ListOrdered, Gauge } from 'lucide-react';
 import { FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BedClear } from './components/BedClear';
@@ -23,6 +23,7 @@ import Maintenance from './pages/Maintenance';
 import Monitoring from './pages/Monitoring';
 import Movement from './pages/Movement';
 import Nozzles from './pages/Nozzles';
+import { AllReadings, Network, PrintOptions } from './pages/PrinterInfo';
 import PrinterScreen from './pages/PrinterScreen';
 import Queue from './pages/Queue';
 import { Analytics, History } from './pages/Records';
@@ -41,7 +42,7 @@ initTheme();
 
 const ROUTES: [string, React.ComponentType][] = [
   ['/', Dashboard], ['/live', Live], ['/ams', Ams], ['/control', Control], ['/movement', Movement], ['/colour', ColorStudio], ['/upload', Upload], ['/queue', Queue],
-  ['/library', LibraryPage], ['/nozzles', Nozzles], ['/filament', Filament], ['/screen', PrinterScreen], ['/monitoring', Monitoring], ['/recovery', Recovery],
+  ['/library', LibraryPage], ['/nozzles', Nozzles], ['/filament', Filament], ['/screen', PrinterScreen], ['/network', Network], ['/options', PrintOptions], ['/readings', AllReadings], ['/monitoring', Monitoring], ['/recovery', Recovery],
   ['/history', History], ['/analytics', Analytics], ['/maintenance', Maintenance], ['/console', Console], ['/connectivity', Connectivity], ['/settings', Settings], ['/setup', Setup],
 ];
 
@@ -343,8 +344,8 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
         )}
       </div>
 
-      <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-panel lg:hidden">
-        {([['/', 'Home', LayoutDashboard], ['/control', 'Printer', SlidersHorizontal], ['/colour', 'Studio', Palette], ['/library', 'Files', Library]] as const).map(([to, label, Icon]) => (
+      <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-8 border-t border-line bg-panel lg:hidden">
+        {([['/', 'Home', LayoutDashboard], ['/control', 'Printer', SlidersHorizontal], ['/ams', 'AMS', Layers3], ['/queue', 'Queue', ListOrdered], ['/readings', 'Details', Gauge], ['/colour', 'Studio', Palette], ['/library', 'Files', Library]] as const).map(([to, label, Icon]) => (
           <NavLink key={to} to={to} end className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`}>
             <Icon size={18} aria-hidden />{label}
           </NavLink>

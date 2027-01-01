@@ -9,7 +9,7 @@ Copy everything in the box:
 
 ```
 Continue my A1 Studio project (repo tandonayaan-glitch/printing).
-The latest work is on the branch claude/vibrant-wozniak-ln6gwo, not main, so
+The latest work is on the branch claude/vibrant-wozniak-ln6gwo-j6o29r, not main, so
 switch to that branch first. Then read CHANGES.md and info.md, inspect the code
 and run the tests before changing anything. The code wins if the notes disagree.
 
@@ -17,6 +17,14 @@ My real printer is not connected yet: do not heat, move or print on it without
 my permission. Do not touch my other projects (especially gocricket). The repo
 is public: never commit passwords, keys, email addresses or the data/ folder.
 ```
+
+## Newest (Not sure button, more menu entries)
+
+- The plate banner has **Not sure: clear the bed**.
+- New pages: **Wi-Fi & device**, **Print options** and **All readings**. The phone
+  bottom bar also has AMS, Queue and Details.
+- Every control was sent to the simulator and accepted where expected. None of it
+  has been tried on a real A1.
 
 ## Latest (AMS page, live view, printer search)
 
@@ -81,7 +89,7 @@ unless TLS is set up.
 
 | What | Where |
 |---|---|
-| Code | branch `claude/vibrant-wozniak-ln6gwo` (`main` is far behind; not merged) |
+| Code | branch `claude/vibrant-wozniak-ln6gwo-j6o29r` (`main` is far behind; not merged) |
 | Folder on the Windows PC used | `Downloads\3Dprinting` |
 | App | http://localhost:8000 (that computer only) |
 | Public demo, made-up data | https://tandonayaan-glitch.github.io/printing/ (branch `gh-pages`) |

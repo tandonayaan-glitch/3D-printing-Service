@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
+  Activity, Wifi, ListChecks, Gauge, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
   SlidersHorizontal, Smartphone, Terminal, Upload, Wrench, CircleDot, Layers3, Video, BookOpen, type LucideIcon,
 } from 'lucide-react';
 
@@ -16,7 +16,10 @@ export const NAV: [string, NavItem[]][] = [
     { path: '/ams', label: 'AMS lite', icon: Layers3, words: 'colour slot spool load unload filament' },
     { path: '/filament', label: 'Filament', icon: Box, words: 'extruder load unload spool' },
     { path: '/nozzles', label: 'Nozzles', icon: CircleDot },
-    { path: '/screen', label: 'Printer screen', icon: Smartphone, words: 'settings wifi network ams options calibration device firmware touchscreen' },
+    { path: '/screen', label: 'Printer screen', icon: Smartphone, words: 'touchscreen settings' },
+    { path: '/network', label: 'Wi-Fi & device', icon: Wifi, words: 'network ip serial firmware sd card' },
+    { path: '/options', label: 'Print options', icon: ListChecks, words: 'calibration camera timelapse sound recovery tangle clumping' },
+    { path: '/readings', label: 'All readings', icon: Gauge, words: 'details sensors capabilities everything' },
   ]],
   ['Prepare', [
     { path: '/colour', label: 'Colour Studio', icon: Palette, words: 'paint ams preview 3mf stl' },

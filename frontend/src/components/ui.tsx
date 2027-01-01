@@ -1,3 +1,4 @@
+import { BedClear } from './BedClear';
 import { AlertTriangle, CircleAlert, CircleCheck, Info, VideoOff, type LucideIcon } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -157,7 +158,10 @@ export function PlateBanner() {
   if (!status?.connected || status.telemetry.busy || live.plate_clear) return null;
   return (
     <Callout tone="warning" title="Build plate not confirmed clear"
-      actions={<button className="btn-primary" onClick={() => act('/plate/clear', {}, { success: 'Plate confirmed clear' })}>I checked: the plate is clear</button>}>
+      actions={<>
+        <BedClear start="unsure" label="Not sure: clear the bed" />
+        <button className="btn-primary" onClick={() => act('/plate/clear', {}, { success: 'Plate confirmed clear' })}>I checked: the plate is clear</button>
+      </>}>
       Remove any printed part, then confirm. If the queue is running, confirming starts the next job.
     </Callout>
   );

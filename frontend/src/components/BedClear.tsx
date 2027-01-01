@@ -16,24 +16,24 @@ const STYLES = [
 ] as const;
 
 /** The top-bar button and its panel for pushing a finished part off the bed. */
-export function BedClear() {
+export function BedClear({ start, label = 'Clear bed' }: { start?: Style; label?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)} aria-label="Clear bed" title="Push the finished part off the bed">
-        <Eraser size={14} aria-hidden /><span className="hidden sm:inline">Clear bed</span>
+      <button className="btn" onClick={() => setOpen(true)} aria-label={label} title="Push the finished part off the bed">
+        <Eraser size={14} aria-hidden /><span className={start ? '' : 'hidden sm:inline'}>{label}</span>
       </button>
-      {open && <Panel close={() => setOpen(false)} />}
+      {open && <Panel start={start} close={() => setOpen(false)} />}
     </>
   );
 }
 
-function Panel({ close }: { close: () => void }) {
+function Panel({ start, close }: { start?: Style; close: () => void }) {
   const { live, act, confirm } = useStore();
   const can = useCan();
   const status = useData<Status>('/motion/eject', 3000);
   // Empty means: use the last print's height, and pick the style from it.
-  const [chosen, setStyle] = useState<Style | null>(null);
+  const [chosen, setStyle] = useState<Style | null>(start ?? null);
   const [typed, setHeight] = useState<string | null>(null);
   const [hit, setHit] = useState('');
   const [waiting, setWaiting] = useState<Record<string, unknown> | null>(null);
