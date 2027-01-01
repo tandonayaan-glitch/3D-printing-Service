@@ -64,6 +64,11 @@ a device. The gateway still never queues.
 
 The app has a **Setup guide** page (menu, System) that shows server/README.md.
 
+## Queue only, on an ESP32
+
+`queue32/` is a small MicroPython version of just the queue ([queue32/README.md](queue32/README.md)).
+Tested against the stand-in printer; never run on a board or real printer.
+
 ## Where things are
 
 | What | Where |

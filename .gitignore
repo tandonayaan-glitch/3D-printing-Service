@@ -13,3 +13,7 @@ data/
 .pytest_cache/
 *.tsbuildinfo
 frontend/demo/dist/
+
+# ESP32 queue: Wi-Fi and printer codes, and its saved queue
+queue32/config.py
+queue32/queue.json
