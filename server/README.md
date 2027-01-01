@@ -6,10 +6,12 @@ This runs the **whole app**, so the queue keeps going with your computer off. Th
 Neither script has been run on a real Pi or phone yet. The device must be on the
 same network as the printer.
 
+Every command for every device is in [commands.md](../commands.md).
+
 ## Get the project
 
 ```bash
-git clone --branch claude/vibrant-wozniak-ln6gwo https://github.com/tandonayaan-glitch/printing.git
+git clone https://github.com/tandonayaan-glitch/printing.git
 ```
 
 ```bash
