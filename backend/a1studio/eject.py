@@ -19,6 +19,7 @@ LANES = (28.0, 68.0, 108.0, 148.0, 188.0, 228.0)
 LANE_WIDTH = 40.0             # how much the toolhead reliably sweeps in one pass
 BACK, FRONT = 250.0, 0.0
 TALL_BACK = 256.0             # bed fully forward, so the rail starts clear of the part
+TALL_TRAVEL_Z = 250.0         # tall clear moves sideways only up here, above any part
 # Bambu Studio's A1 printer profile: the X rail is this far above and behind the nozzle tip.
 ROD_ABOVE_NOZZLE, ROD_BEHIND_NOZZLE = 25.0, 56.5
 BEST_HIT = 0.9                # high up gives the most leverage to tip the part loose
@@ -35,8 +36,8 @@ def lanes_over(x_from: float, x_to: float) -> tuple[float, ...]:
 
 def plan(height: float, style: str, dry_run: bool = False, hit: float | None = None,
          area: dict | None = None) -> dict:
-    """short: the toolhead sweeps low in lanes. tall: the toolhead parks at X 0 and
-    the whole X rail meets the part near its top."""
+    """short: the toolhead sweeps low in lanes. tall: rise to Z 250, go to X 0 with the
+    bed fully forward, then come down so the whole X rail meets the part near its top."""
     if style not in STYLES:
         raise Refused("Choose short or tall")
     if not MIN_HEIGHT <= height <= MAX_HEIGHT:
@@ -45,7 +46,8 @@ def plan(height: float, style: str, dry_run: bool = False, hit: float | None = N
         raise Refused(f"Short clear is for models up to {SHORT_MAX:g} mm; use Tall clear")
     if style == "tall" and height <= SHORT_MAX:
         raise Refused(f"Tall clear is for models over {SHORT_MAX:g} mm; use Short clear")
-    clear = round(height + CLEARANCE, 1)
+    above = round(height + CLEARANCE, 1)
+    clear = TALL_TRAVEL_Z if style == "tall" else above
     lanes: tuple[float, ...]
     if area and style == "tall" and area["y_to"] <= ROD_BEHIND_NOZZLE:
         raise Refused(f"The part ends {area['y_to']:g} mm from the front; the rail only reaches beyond {ROD_BEHIND_NOZZLE:g} mm")
@@ -65,7 +67,7 @@ def plan(height: float, style: str, dry_run: bool = False, hit: float | None = N
         lanes, back = lanes_over(area["x_from"], area["x_to"]) if area else LANES, BACK
         push = hit = round(max(1.0, min(height * 0.3, 10.0)), 1)
     # A dry run follows the same path entirely above the part, touching nothing.
-    level = clear if dry_run else push
+    level = above if dry_run else push
     blocks = []
     for x in lanes:
         lines = [f"G1 Z{clear:g} F{Z_FEED}", f"G1 X{x:g} Y{back:g} F{TRAVEL_FEED}", f"G1 Z{level:g} F{Z_FEED}",

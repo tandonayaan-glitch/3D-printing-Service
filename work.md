@@ -54,11 +54,11 @@ Example, 200 mm part:
 
 | Step | Move |
 |---|---|
-| 1 | Lift to Z 215 |
+| 1 | Rise straight up to Z 250 |
 | 2 | X 0, Y 256 (bed fully forward, rail behind the part) |
 | 3 | Lower to Z 155, so the rail is at 180 mm |
 | 4 | Move to Y 0 at 20 mm/s |
-| 5 | Lift to Z 215 |
+| 5 | Rise back to Z 250 |
 
 ## What it can and cannot reach
 

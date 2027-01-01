@@ -31,11 +31,18 @@ def test_tall_clear_parks_the_toolhead_and_hits_near_the_top_with_the_rail():
     assert (job["hit"], job["push_z"]) == (180, 155)  # the rail is 25 mm above the nozzle
     [block] = job["blocks"]
     lines = [line for line in block.splitlines() if line.startswith("G1")]
-    assert lines == ["G1 Z215 F600", "G1 X0 Y256 F4000", "G1 Z155 F600", "G1 Y0 F1200", "G1 Z215 F600"]
+    assert lines == ["G1 Z250 F600", "G1 X0 Y256 F4000", "G1 Z155 F600", "G1 Y0 F1200", "G1 Z250 F600"]
     assert eject.plan(200, "tall", hit=150)["push_z"] == 125
     for bad in (20, 199, 260):
         with pytest.raises(Refused, match="between"):
             eject.plan(200, "tall", hit=bad)
+
+
+@pytest.mark.parametrize("height", [31, 80, 200])
+def test_tall_clear_rises_to_z250_before_moving_sideways(height):
+    for dry_run in (False, True):
+        lines = [line for line in eject.plan(height, "tall", dry_run=dry_run)["blocks"][0].splitlines() if line.startswith("G1")]
+        assert lines[:2] == ["G1 Z250 F600", "G1 X0 Y256 F4000"] and lines[-1] == "G1 Z250 F600"
 
 
 def test_dry_run_never_goes_below_the_top_of_the_part():

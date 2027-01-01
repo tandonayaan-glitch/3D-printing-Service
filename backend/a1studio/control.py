@@ -469,7 +469,7 @@ class ControlService:
                 raise Refused(f"Wait for the bed to cool to {eject.MAX_BED_TEMP:g} C (now {now}); a warm part stays stuck")
         if not confirm:
             raise NeedsConfirmation(
-                f"Dry run: move over the whole bed at Z {job['clear_z']:g} mm. Is the model really no taller than "
+                f"Dry run: move over the whole bed at Z {job['push_z']:g} mm. Is the model really no taller than "
                 f"{height:g} mm?" if dry_run else
                 (f"Knock a {height:g} mm part over with the X rail, {job['hit']:g} mm up (nozzle at Z {job['push_z']:g}), toolhead "
                  "parked at X 0? " if style == "tall" else f"Push a {height:g} mm part off the bed at Z {job['push_z']:g} mm? ")
