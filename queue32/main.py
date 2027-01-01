@@ -8,7 +8,8 @@ import engine as engine_module
 import link as link_module
 import web
 
-STATUS = {200: "OK", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found"}
+STATUS = {200: "OK", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found",
+          429: "Too Many Requests"}
 
 
 def wifi():
@@ -40,10 +41,11 @@ def serve(server, queue):
         return
     try:
         client.settimeout(3)
-        method, path = client.readline().decode().split()[:2]
+        # Bounded reads: a long line must not fill the board's memory.
+        method, path = client.readline(512).decode().split()[:2]
         headers = {}
         while len(headers) < 40:
-            line = client.readline().decode().strip()
+            line = client.readline(512).decode().strip()
             if not line:
                 break
             name, _, value = line.partition(":")

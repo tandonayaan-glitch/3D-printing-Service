@@ -69,6 +69,14 @@ The app has a **Setup guide** page (menu, System) that shows server/README.md.
 `queue32/` is a small MicroPython version of just the queue ([queue32/README.md](queue32/README.md)).
 Tested against the stand-in printer; never run on a board or real printer.
 
+## Security review
+
+Fixed: remote account setup could be done with an empty token after Google
+sign-in was switched off on a running server; the ESP32 page now locks after 5
+wrong passwords and limits line length. Dependencies had no known flaws and no
+password or key was found in the history. Still true: plain HTTP on the LAN
+unless TLS is set up.
+
 ## Where things are
 
 | What | Where |

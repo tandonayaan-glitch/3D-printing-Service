@@ -109,9 +109,10 @@ def setup(body: Credentials, request: Request, response: Response):
     _password_only(request)
     if s.auth.is_configured():
         raise HTTPException(409, "An administrator already exists")
-    if not _is_loopback(request) and not secrets.compare_digest(
-        (body.setup_token or "").encode(), (s.setup_token or "").encode()
-    ):
+    # No token on the server means no remote setup, never "an empty token matches".
+    if not _is_loopback(request) and not (s.setup_token and secrets.compare_digest(
+        (body.setup_token or "").encode(), s.setup_token.encode()
+    )):
         raise HTTPException(403, "Enter the setup token printed in the server console")
     s.auth.create_admin(body.username, body.password)
     s.setup_token = None

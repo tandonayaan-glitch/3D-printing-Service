@@ -1,6 +1,19 @@
 """The small web page and its API. Password protected, for your home network only."""
 import binascii
 import json
+import time
+
+MAX_WRONG = 5
+LOCK_SECONDS = 300
+_wrong = [0, 0]  # wrong passwords in a row, and when the lock ends
+
+
+def _same(a, b):
+    """Compare without stopping early, so timing says nothing about the password."""
+    difference = len(a) ^ len(b)
+    for x, y in zip(a, b):
+        difference |= ord(x) ^ ord(y)
+    return difference == 0
 
 PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Print queue</title>
 <style>body{font:16px system-ui;max-width:34rem;margin:auto;padding:1rem}button,input{font:inherit;padding:.5rem;margin:.2rem 0;border-radius:.6rem;border:1px solid #888}
@@ -31,8 +44,16 @@ load();setInterval(load,3000)
 def handle(engine, password, method, path, headers, body):
     """Return (status, content type, text). headers have lower-case names."""
     expected = "Basic " + binascii.b2a_base64(("queue:" + password).encode()).decode().strip()
-    if headers.get("authorization") != expected:
+    given = headers.get("authorization", "")
+    if time.time() < _wrong[1]:
+        return 429, "text/plain", "Too many wrong passwords; wait five minutes"
+    if not _same(given, expected):
+        if given:  # a browser's first request has none; that is not a guess
+            _wrong[0] += 1
+            if _wrong[0] >= MAX_WRONG:
+                _wrong[0], _wrong[1] = 0, time.time() + LOCK_SECONDS
         return 401, "text/plain", "Sign in as 'queue'"
+    _wrong[0] = 0
     if method == "GET" and path == "/":
         return 200, "text/html", PAGE
     if method == "GET" and path == "/api/state":

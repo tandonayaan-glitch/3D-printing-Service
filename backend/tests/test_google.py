@@ -93,3 +93,17 @@ def test_the_list_needs_sign_in_and_ignores_forged_headers_from_outside(services
         c.post("/api/auth/login", json={"username": "x", "password": "y"},
                headers={"X-Forwarded-For": "8.8.8.8"})
         assert services.auth.attempts()["recent"][0]["ip"] == "192.168.1.50"
+
+
+def test_switching_google_off_does_not_open_setup_to_strangers(services):
+    from fastapi.testclient import TestClient
+
+    from a1studio.app import create_app
+
+    services.google.save(CLIENT, "test-secret", ALLOWED, "http://localhost:8000")
+    services.setup_token = None  # as when the server started with Google on
+    services.google.remove()     # --disable-google while it keeps running
+    body = {"username": "stranger", "password": "long-enough-password"}
+    with TestClient(create_app(services, background=False), client=("192.168.1.50", 1)) as c:
+        for token in (None, ""):
+            assert c.post("/api/auth/setup", json={**body, "setup_token": token}).status_code == 403

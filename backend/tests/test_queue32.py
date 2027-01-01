@@ -129,6 +129,18 @@ def test_the_page_needs_the_password_and_a_header(setup):
                       '{"file": "../x.3mf"}')[0] == 400
 
 
+def test_the_page_locks_after_repeated_wrong_passwords(setup, monkeypatch):
+    monkeypatch.setattr(web, "_wrong", [0, 0])
+    engine = setup[0]
+    good = {"authorization": "Basic " + base64.b64encode(b"queue:long-password").decode()}
+    wrong = {"authorization": "Basic " + base64.b64encode(b"queue:guess-guess").decode()}
+    for _ in range(20):  # no password at all is not counted
+        assert web.handle(engine, "long-password", "GET", "/", {}, "")[0] == 401
+    for _ in range(web.MAX_WRONG):
+        assert web.handle(engine, "long-password", "GET", "/", wrong, "")[0] == 401
+    assert web.handle(engine, "long-password", "GET", "/", good, "")[0] == 429
+
+
 def test_talks_to_a_printer_over_tls(tmp_path):
     ca, context = make_certs(tmp_path)
     broker = MqttBroker()
