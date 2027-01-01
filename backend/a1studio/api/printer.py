@@ -67,9 +67,10 @@ class Jog(Confirmable):
 
 
 class Eject(Confirmable):
-    height: float
+    height: float = 0
     style: str
     dry_run: bool = False
+    skip_cooling: bool = False
     hit: float | None = None
     use_position: bool = False
 
@@ -394,7 +395,7 @@ def eject_bed(body: Eject, request: Request):
         area = last and last["area"]
         if not area:
             raise Refused("The position of the last print is not known")
-    return _run(request, body, lambda c: c.eject(body.height, body.style, body.dry_run, body.confirm, body.hit, area))
+    return _run(request, body, lambda c: c.eject(body.height, body.style, body.dry_run, body.confirm, body.hit, area, body.skip_cooling))
 
 
 @router.post("/motion/park")

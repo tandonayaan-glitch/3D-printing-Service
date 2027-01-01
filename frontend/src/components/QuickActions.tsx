@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Card, useCan } from './ui';
 
-const PREHEAT = ['PLA', 'PETG', 'TPU', 'ABS'];
+const PREHEAT = ['PLA', 'PETG', 'TPU'];
 
 /** One-tap jobs built from the same checked commands as the full controls. */
 export function QuickActions({ printButtons = true }: { printButtons?: boolean }) {

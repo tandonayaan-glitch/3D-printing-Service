@@ -4,10 +4,13 @@ import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 
+/** A value, or a value with the name of what it is for. */
+export type Preset = number | readonly [number, string];
+
 interface Props {
   label: string; unit: string; min: number; max: number; step?: number;
   actual?: number | null; target?: number | null; defaultValue?: number;
-  presets?: number[]; presetKind?: string; disabled?: boolean; hint?: string;
+  presets?: Preset[]; presetKind?: string; disabled?: boolean; hint?: string;
   onApply: (value: number) => Promise<unknown>;
 }
 
@@ -26,6 +29,7 @@ export function NumberControl(props: Props) {
     if (!edited.current && reported !== null && reported !== undefined) setDraft(String(reported));
   }, [reported]);
 
+  const values = presets.map((p) => (typeof p === 'number' ? p : p[0]));
   const number = Number(draft);
   const decimals = String(step).split('.')[1]?.length ?? 0;
   const problem = draft.trim() === '' || !Number.isFinite(number) ? 'Enter a number'
@@ -77,17 +81,18 @@ export function NumberControl(props: Props) {
       </div>
       {(problem || hint) && <p className={`mt-1 text-xs ${problem ? 'text-critical' : 'text-muted'}`}>{problem || hint}</p>}
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {presets.map((p) => (
-          <button key={p} className="chip" disabled={disabled} onClick={() => set(String(p))}>{p} {unit}</button>
-        ))}
-        {presetKind && saved.data?.filter((p) => p.kind === presetKind && !presets.includes(p.value)).map((p) => (
+        {presets.map((p) => {
+          const [v, name] = typeof p === 'number' ? [p, ''] : p;
+          return <button key={v} className="chip" disabled={disabled} onClick={() => set(String(v))}>{name && <b>{name}</b>} {v} {unit}</button>;
+        })}
+        {presetKind && saved.data?.filter((p) => p.kind === presetKind && !values.includes(p.value)).map((p) => (
           <span key={p.id} className="chip">
             <button className="flex items-center gap-1" disabled={disabled} onClick={() => set(String(p.value))}><Star size={11} aria-hidden />{p.name}</button>
             <button aria-label={`Delete preset ${p.name}`} className="text-muted"
               onClick={() => api('DELETE', `/presets/${p.id}`).then(saved.reload)}><X size={11} /></button>
           </span>
         ))}
-        {presetKind && !problem && !presets.includes(number) && (
+        {presetKind && !problem && !values.includes(number) && (
           <button className="chip text-muted" onClick={savePreset}><Plus size={11} aria-hidden />save preset</button>
         )}
       </div>

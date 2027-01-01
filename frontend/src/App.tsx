@@ -23,6 +23,7 @@ import Maintenance from './pages/Maintenance';
 import Monitoring from './pages/Monitoring';
 import Movement from './pages/Movement';
 import Nozzles from './pages/Nozzles';
+import PrinterScreen from './pages/PrinterScreen';
 import Queue from './pages/Queue';
 import { Analytics, History } from './pages/Records';
 import Recovery from './pages/Recovery';
@@ -40,7 +41,7 @@ initTheme();
 
 const ROUTES: [string, React.ComponentType][] = [
   ['/', Dashboard], ['/live', Live], ['/ams', Ams], ['/control', Control], ['/movement', Movement], ['/colour', ColorStudio], ['/upload', Upload], ['/queue', Queue],
-  ['/library', LibraryPage], ['/nozzles', Nozzles], ['/filament', Filament], ['/monitoring', Monitoring], ['/recovery', Recovery],
+  ['/library', LibraryPage], ['/nozzles', Nozzles], ['/filament', Filament], ['/screen', PrinterScreen], ['/monitoring', Monitoring], ['/recovery', Recovery],
   ['/history', History], ['/analytics', Analytics], ['/maintenance', Maintenance], ['/console', Console], ['/connectivity', Connectivity], ['/settings', Settings], ['/setup', Setup],
 ];
 

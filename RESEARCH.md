@@ -190,6 +190,16 @@ filaments, and A1 Studio reads the sliced file without errors. Only
 `paint_color` attributes differ from the original archive. The desktop
 application window has not been tried.
 
+## Touchscreen options
+
+Bambu's screen guide (`wiki.bambulab.com/en/a1/screen-operation`) refused an
+automated fetch, so the Printer screen page is built from web search summaries
+and the protocol sources ([OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI/blob/main/mqtt.md),
+BambuStudio `DeviceManager.cpp`, ha-bambulab). `print_option`
+`filament_tangle_detect` and `nozzle_blob_detect` are listed only by
+OpenBambuAPI, in a comment. No source showed a command for joining Wi-Fi,
+LAN Only Mode, language or screen settings.
+
 ## Bed clearing (future)
 
 The A1 cannot clear its plate by itself. Third-party swap systems exist for the

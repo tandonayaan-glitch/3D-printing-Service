@@ -25,7 +25,7 @@ FEED_LIMITS = {"x": (300, 12000, 3000), "y": (300, 12000, 3000), "z": (60, 900, 
 MIN_EXTRUDE_TEMP = 170
 EXTRUDE_FEED = (30, 900)
 IDLE_STATES = {"IDLE", "FINISH", "FAILED"}
-PREHEAT = {"PLA": (220, 60), "PETG": (250, 70), "TPU": (230, 35), "ABS": (260, 90)}  # nozzle, bed
+PREHEAT = {"PLA": (220, 65), "PETG": (255, 70), "TPU": (230, 35), "ABS": (260, 90)}  # nozzle, bed
 # Sent without moving anything, so the tracked position survives them.
 STILL = ("Bed ", "Nozzle ", "Part fan", "Light", "Speed", "Feed rate", "Flow", "Preheat", "Cool down")
 PARK: dict[str, dict[str, float | None]] = {
@@ -451,7 +451,7 @@ class ControlService:
         return self.eject_status()
 
     def eject(self, height: float, style: str, dry_run: bool = False, confirm: bool = False,
-              hit: float | None = None, area: dict | None = None) -> dict:
+              hit: float | None = None, area: dict | None = None, skip_cooling: bool = False) -> dict:
         telemetry = self._telemetry()
         self._require_idle(telemetry, "Clearing the bed")
         job = eject.plan(height, style, dry_run, hit, area)
@@ -464,19 +464,28 @@ class ControlService:
             if not simulated and not self.db.get_setting("eject_allowed"):
                 raise Refused("Bed clearing is locked: do a dry run, then allow it on your printer")
             bed = telemetry["bed_temp"]
-            if bed is None or bed > eject.MAX_BED_TEMP:
+            if (bed is None or bed > eject.MAX_BED_TEMP) and not skip_cooling:
                 now = "unknown" if bed is None else f"{bed:.0f} C"
                 raise Refused(f"Wait for the bed to cool to {eject.MAX_BED_TEMP:g} C (now {now}); a warm part stays stuck")
         if not confirm:
-            raise NeedsConfirmation(
-                f"Dry run: move over the whole bed at Z {job['push_z']:g} mm. Is the model really no taller than "
-                f"{height:g} mm?" if dry_run else
-                (f"Knock a {height:g} mm part over with the X rail, {job['hit']:g} mm up (nozzle at Z {job['push_z']:g}), toolhead "
-                 "parked at X 0? " if style == "tall" else f"Push a {height:g} mm part off the bed at Z {job['push_z']:g} mm? ")
-                + "Check: the height is right, "
-                "nothing is in the back 20 mm of the plate, there is room for the part to fall, and you are "
-                "watching with your hand near the power switch. It cannot be stopped from here.")
-        label = f"{'Dry run of ' if dry_run else ''}{style} bed clear for {height:g} mm"
+            if dry_run:
+                question = (f"Dry run: move over the whole bed at Z {job['push_z']:g} mm. Is nothing on the bed "
+                            "taller than that?")
+            else:
+                if style == "tall":
+                    question = (f"Knock a {height:g} mm part over with the X rail, {job['hit']:g} mm up "
+                                f"(nozzle at Z {job['push_z']:g}), toolhead at X 0? ")
+                elif style == "unsure":
+                    question = (f"Not sure of the height: sweep the whole bed slowly, nozzle {job['push_z']:g} mm above "
+                                "the plate? If the part may be over 30 mm, cancel and enter its height instead. ")
+                else:
+                    question = f"Push a {height:g} mm part off the bed at Z {job['push_z']:g} mm? "
+                if skip_cooling:
+                    question += "Cooling is skipped: a warm part may be stuck fast. "
+                question += ("Check: nothing is in the back 20 mm of the plate, there is room for the part to fall, "
+                             "and you are watching with your hand near the power switch. It cannot be stopped from here.")
+            raise NeedsConfirmation(question)
+        label = f"{'Dry run of ' if dry_run else ''}{style} bed clear" + ("" if style == "unsure" else f" for {height:g} mm")
         # The first block takes the motion lock for the whole routine, so a move
         # still running refuses it before anything at all is sent.
         first, *rest = job["blocks"]
@@ -547,6 +556,9 @@ class ControlService:
             "sound_enable": lambda v: commands.print_option("sound_enable", v),
             "auto_switch_filament": lambda v: commands.print_option("auto_switch_filament", v),
             "air_print_detect": lambda v: commands.print_option("air_print_detect", v),
+            # Names from OpenBambuAPI; neither is confirmed on an A1.
+            "filament_tangle_detect": lambda v: commands.print_option("filament_tangle_detect", v),
+            "nozzle_blob_detect": lambda v: commands.print_option("nozzle_blob_detect", v),
         }
         if name not in builders:
             raise Refused("Unknown option")

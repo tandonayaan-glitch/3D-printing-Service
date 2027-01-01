@@ -98,7 +98,7 @@ function post(path: string, body: Record<string, unknown>): boolean {
   else if (path === '/sim/print') Object.assign(t, { gcode_state: 'RUNNING', busy: true, stage: 'Printing', progress: 0, layer: 0 });
   else if (path === '/sim/action' && body.action === 'filament_runout') Object.assign(t, { gcode_state: 'PAUSE', stage: 'Filament runout' });
   else if (path === '/sim/action' && (body.action === 'finish' || body.action === 'fail')) Object.assign(t, { gcode_state: body.action === 'finish' ? 'FINISH' : 'FAILED', busy: false, progress: 100 });
-  else if (path === '/control/preheat') { t.nozzle_target = t.nozzle_temp = body.material === 'PLA' ? 220 : 250; t.bed_target = t.bed_temp = 60; }
+  else if (path === '/control/preheat') { t.nozzle_target = t.nozzle_temp = body.material === 'PLA' ? 220 : body.material === 'TPU' ? 230 : 255; t.bed_target = t.bed_temp = body.material === 'PLA' ? 65 : body.material === 'TPU' ? 35 : 70; }
   else if (path === '/control/cooldown') { t.nozzle_target = t.bed_target = t.part_fan = 0; }
   else if (path === '/filament/change') t.active_tray = body.load ? Number(body.tray_id) : 255;
   else if (['/printer/sync', '/motion/park', '/filament/ams-action', '/filament/read-tag', '/filament/ams-settings', '/control/option'].includes(path)) return true;

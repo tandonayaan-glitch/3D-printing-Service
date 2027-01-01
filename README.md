@@ -46,6 +46,8 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 - **Motion:** drag the toolhead, bed or gantry on a drawing of the printer.
 - **Clear bed (experimental):** push a finished part off with the toolhead.
   Never tried on a real A1; locked on a real printer until you have watched a dry run.
+- **Printer screen:** the touchscreen's print, camera, AMS and calibration options,
+  network and device details, and a list of what only the printer itself can do.
 - How bed clearing works: [work.md](work.md).
 - **Live view:** camera beside a 3D view drawn from your sliced file.
 - **Find my printer:** fills in the address and serial number.

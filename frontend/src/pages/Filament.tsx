@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { NumberControl } from '../components/NumberControl';
 import { PrinterLayout } from '../components/PrinterSide';
 import { Badge, Callout, Card, Disconnected, Empty, Page, Progress, Unavailable, useCan } from '../components/ui';
+import { NOZZLE_PRESETS } from '../lib/presets';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 import { Spool as SpoolArt } from '../studio/Spool';
@@ -53,7 +54,7 @@ export default function Filament() {
         <div className="grid gap-4 md:grid-cols-2">
           <Card title="Nozzle temperature">
             <NumberControl label="Nozzle temperature" unit="°C" min={0} max={300} actual={t?.nozzle_temp} target={t?.nozzle_target}
-              presets={[0, 200, 220, 240, 260]} presetKind="nozzle" disabled={off || !can('temperature_control')}
+              presets={[...NOZZLE_PRESETS]} presetKind="nozzle" disabled={off || !can('temperature_control')}
               onApply={(v) => act('/control/nozzle', { value: v }, { success: 'Accepted', idempotent: true })} />
           </Card>
           <Card title="Extrude and retract">

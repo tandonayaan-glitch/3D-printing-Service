@@ -18,7 +18,7 @@ def test_preheat_needs_confirmation_and_cooldown_turns_all_off(services, sim):
     with pytest.raises(NeedsConfirmation, match="220"):
         services.control.preheat("PLA")
     services.control.preheat("PLA", confirm=True)
-    assert [m["param"] for m in sent(sim)[-2:]] == ["M140 S60\n", "M104 S220\n"]
+    assert [m["param"] for m in sent(sim)[-2:]] == ["M140 S65\n", "M104 S220\n"]
     services.control.cooldown()
     assert [m["param"] for m in sent(sim)[-3:]] == ["M140 S0\n", "M104 S0\n", "M106 P1 S0\n"]
 

@@ -21,7 +21,7 @@ export function HitDiagram({ height, custom }: { height: number; custom: number 
         <dl className="grid flex-1 gap-1.5">
           <div><dt className="label">Rail hits at</dt><dd className="text-lg font-semibold tabular-nums">{plan.hit} mm <span className="text-xs font-normal text-muted">({Math.round((plan.hit / height) * 100)}% of {height} mm)</span></dd></div>
           <div><dt className="label">Nozzle comes down to</dt><dd className="font-semibold tabular-nums">Z {plan.nozzle}</dd></div>
-          <div className="text-xs text-muted">Rise to Z 250, go to X 0 · Y 256, down to Z {plan.nozzle}, push to Y 0.</div>
+          <div className="text-xs text-muted">Rise to Z 245, go to X 0 · Y 255, down to Z {plan.nozzle}, push to Y 0.</div>
         </dl>
       ) : <p className="flex-1 text-warning">For a {height} mm model the rail can hit between {plan.lowest} and {plan.highest} mm.</p>}
     </div>

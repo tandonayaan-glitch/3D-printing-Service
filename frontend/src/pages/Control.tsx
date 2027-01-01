@@ -1,24 +1,21 @@
 import { CirclePause, CirclePlay, CircleStop, Eraser, Fan, Flame, Gauge, Lightbulb, SlidersHorizontal, Thermometer, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { NumberControl } from '../components/NumberControl';
+import { Calibration, CAMERA_OPTIONS, OptionRows, PRINT_OPTIONS } from '../components/PrinterOptions';
 import { PrinterLayout } from '../components/PrinterSide';
 import { QuickActions } from '../components/QuickActions';
 import { Callout, Card, Disconnected, Page, Segmented, Unavailable, useCan } from '../components/ui';
 import { jobName } from '../lib/format';
+import { BED_PRESETS, FAN_PRESETS, NOZZLE_PRESETS, SPEED_PRESETS } from '../lib/presets';
 import { useStore } from '../lib/store';
 
 type Section = 'temperature' | 'cooling' | 'speed' | 'job' | 'maintenance';
 const MODES = [['Silent', 50], ['Standard', 100], ['Sport', 124], ['Ludicrous', 166]] as const;
-const OPTIONS = [['timelapse', 'Timelapse'], ['camera_record', 'Camera recording'], ['auto_recovery', 'Step-loss auto recovery'], ['sound_enable', 'Prompt sounds'],
-  ['auto_switch_filament', 'AMS auto refill'], ['air_print_detect', 'Detect printing with no filament']] as const;
-const CALIBRATIONS = [['bed_level', 'Bed levelling'], ['vibration', 'Vibration compensation'], ['motor_noise', 'Motor noise cancellation']] as const;
-
 export default function Control() {
   const { live, act } = useStore();
   const t = live.status?.telemetry;
   const can = useCan();
   const [section, setSection] = useState<Section>('temperature');
-  const [cali, setCali] = useState({ bed_level: false, vibration: false, motor_noise: false });
   const send = (path: string, body: Record<string, unknown>, success?: string) =>
     act(path, body, { success: success ?? 'Accepted by printer', idempotent: true });
 
@@ -38,12 +35,12 @@ export default function Control() {
             <div className="grid gap-4 md:grid-cols-2">
               <Card title="Bed" icon={Thermometer}>
                 <NumberControl label="Bed temperature" unit="°C" min={0} max={100} actual={t?.bed_temp} target={t?.bed_target}
-                  presets={[0, 35, 55, 64, 80]} presetKind="bed" defaultValue={0} disabled={!can('temperature_control')}
+                  presets={[...BED_PRESETS]} presetKind="bed" defaultValue={0} disabled={!can('temperature_control')}
                   onApply={(v) => send('/control/bed', { value: v })} />
               </Card>
               <Card title="Nozzle" icon={Flame}>
                 <NumberControl label="Nozzle temperature" unit="°C" min={0} max={300} actual={t?.nozzle_temp} target={t?.nozzle_target}
-                  presets={[0, 180, 200, 218, 240, 280]} presetKind="nozzle" defaultValue={0} disabled={!can('temperature_control')}
+                  presets={[...NOZZLE_PRESETS]} presetKind="nozzle" defaultValue={0} disabled={!can('temperature_control')}
                   onApply={(v) => send('/control/nozzle', { value: v })} />
               </Card>
             </div>
@@ -53,7 +50,7 @@ export default function Control() {
         {section === 'cooling' && (
           <div className="grid gap-4 md:grid-cols-2">
             <Card title="Part cooling fan" icon={Fan}>
-              <NumberControl label="Part cooling fan" unit="%" min={0} max={100} actual={t?.part_fan} presets={[0, 25, 50, 75, 100]}
+              <NumberControl label="Part cooling fan" unit="%" min={0} max={100} actual={t?.part_fan} presets={[...FAN_PRESETS]}
                 presetKind="fan" defaultValue={0} disabled={!can('fan_control')} hint="The printer reports fan speed in 15 steps."
                 onApply={(v) => send('/control/fan', { value: v })} />
               <p className="mt-3 text-xs text-muted">Hotend fan: {t?.hotend_fan ?? '—'}% (automatic, not controllable). The A1 has no auxiliary or chamber fan.</p>
@@ -81,7 +78,7 @@ export default function Control() {
             <div className="grid gap-4 md:grid-cols-2">
               <Card title="Custom speed (experimental)">
                 <NumberControl label="Speed override (M220)" unit="%" min={50} max={166} target={t?.speed_percent} defaultValue={100}
-                  presets={[50, 75, 100, 125, 150]} presetKind="speed" disabled={!can('speed_control')} hint="Not verified on a real A1."
+                  presets={[...SPEED_PRESETS]} presetKind="speed" disabled={!can('speed_control')} hint="Not verified on a real A1."
                   onApply={(v) => send('/control/feed-rate', { value: v }, 'Sent')} />
               </Card>
               <Card title="Flow rate (experimental)">
@@ -103,30 +100,12 @@ export default function Control() {
               </div>
             </Card>
             <Card title="Printer options" description="The printer does not report these, so both actions are offered.">
-              <ul className="divide-rows">
-                {OPTIONS.map(([name, label]) => (
-                  <li key={name} className="flex items-center gap-2 py-2 text-[13px]">
-                    <span className="flex-1">{label}</span>
-                    <button className="btn" disabled={!can('print_options')} onClick={() => send('/control/option', { name, enabled: true })}>Enable</button>
-                    <button className="btn" disabled={!can('print_options')} onClick={() => send('/control/option', { name, enabled: false })}>Disable</button>
-                  </li>
-                ))}
-              </ul>
+              <OptionRows options={[...PRINT_OPTIONS, ...CAMERA_OPTIONS]} />
+              <p className="mt-2 text-xs text-muted">AMS options are on the Printer screen page.</p>
             </Card>
           </>
         )}
-        {section === 'maintenance' && (
-          <Card title="Calibration" icon={Wrench} description="Moves and heats the printer for several minutes. The build plate must be empty.">
-            {CALIBRATIONS.map(([key, label]) => (
-              <label key={key} className="mb-2 flex items-center gap-2 text-[13px]">
-                <input type="checkbox" checked={cali[key]} onChange={(e) => setCali({ ...cali, [key]: e.target.checked })} />{label}
-              </label>
-            ))}
-            <button className="btn-primary mt-1" disabled={!can('calibration') || t?.busy || !Object.values(cali).some(Boolean)}
-              onClick={() => send('/control/calibrate', cali, 'Calibration started')}>Start calibration</button>
-            <p className="mt-2 text-xs text-muted">Flow dynamics calibration is selected per print instead.</p>
-          </Card>
-        )}
+        {section === 'maintenance' && <Calibration />}
       </PrinterLayout>
     </Page>
   );
