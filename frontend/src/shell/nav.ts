@@ -1,5 +1,5 @@
 import {
-  Activity, Camera, Crosshair, RefreshCw, Wifi, ListChecks, Gauge, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
+  Activity, CalendarDays, Coins, Eraser, Camera, Crosshair, RefreshCw, Wifi, ListChecks, Gauge, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
   SlidersHorizontal, Smartphone, Terminal, Upload, Wrench, CircleDot, Layers3, Video, BookOpen, type LucideIcon,
 } from 'lucide-react';
 
@@ -35,6 +35,9 @@ export const NAV: [string, NavItem[]][] = [
   ['Insights', [
     { path: '/history', label: 'History', icon: History },
     { path: '/analytics', label: 'Analytics', icon: BarChart3, words: 'statistics' },
+    { path: '/calendar', label: 'Print calendar', icon: CalendarDays, words: 'month days' },
+    { path: '/costs', label: 'Print costs', icon: Coins, words: 'price money filament' },
+    { path: '/clears', label: 'Bed clear history', icon: Eraser, words: 'eject sweep dry run' },
     { path: '/recovery', label: 'Recovery', icon: ShieldCheck, words: 'interrupted power resume' },
     { path: '/maintenance', label: 'Maintenance', icon: Wrench },
   ]],

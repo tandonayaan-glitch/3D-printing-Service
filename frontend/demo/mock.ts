@@ -72,6 +72,7 @@ function get(path: string): unknown {
     '/files': () => ({ files, folders: [] }), '/history': () => prints, '/temperatures': temps, '/presets': () => [],
     '/events': () => [{ id: 2, ts: now() - 900, kind: 'print', level: 'info', message: 'Sent Planter pot to the printer' }],
     '/motion/history': () => ({ busy_seconds: 0, items: history, position: { ...at } }),
+    '/motion/eject/history': () => [{ ts: now() - 5400, action: 'Dry run of tall bed clear for 82 mm', status: 'acked' }],
     '/motion/eject': () => ({ allowed: false, dry_run_done: false, simulated: true, last_print: { name: 'Planter pot.gcode.3mf', height: 82, area: { x_from: 98, x_to: 158, y_to: 158 } } }),
     '/nozzles': () => ({ reported: { diameter: 0.4, material: 'stainless_steel' }, items: [{ id: 1, diameter: 0.4, material: 'stainless_steel', label: 'Stock', installed_at: now() - 4e6, active: 1, print_seconds: 410000, filament_g: 1850, notes: '' }] }),
     '/spools': () => [{ id: 1, name: 'PLA Green', material: 'PLA', color: '#2ba84a', total_g: 1000, used_g: 420, cost: null, active: 1, notes: '' }],

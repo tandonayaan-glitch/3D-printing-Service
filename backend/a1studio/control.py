@@ -450,6 +450,17 @@ class ControlService:
         self.db.set_setting("eject_allowed", allowed)
         return self.eject_status()
 
+    def eject_history(self) -> list[dict]:
+        """One row per dry run or clear; each sends one command per lane."""
+        rows = self.db.all("SELECT ts, action, status FROM commands WHERE action LIKE '%bed clear%' ORDER BY id DESC LIMIT 600")
+        runs: list[dict] = []
+        previous = None
+        for row in rows:
+            if not previous or previous["action"] != row["action"] or previous["ts"] - row["ts"] > 30:
+                runs.append(row)
+            previous = row
+        return runs[:100]
+
     def eject(self, height: float, style: str, dry_run: bool = False, confirm: bool = False,
               hit: float | None = None, area: dict | None = None, skip_cooling: bool = False) -> dict:
         telemetry = self._telemetry()

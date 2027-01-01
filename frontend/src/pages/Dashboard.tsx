@@ -7,6 +7,7 @@ import { DashboardTiles } from '../components/DashboardTiles';
 import { Printer3D } from '../components/Printer3D';
 import { PrintPlayer } from '../components/PrintPlayer';
 import { QuickActions } from '../components/QuickActions';
+import { Shortcuts } from '../components/Shortcuts';
 import { Badge, CameraView, Callout, Card, Empty, Page, PlateBanner, Progress, Skeleton, useCan } from '../components/ui';
 import { duration, jobName, value, when } from '../lib/format';
 import type { PreviewState } from '../lib/playback';
@@ -148,6 +149,7 @@ export default function Dashboard() {
   return (
     <Page title="Dashboard" description={status.simulated ? 'Simulated printer' : `Connected through ${status.via.name}`}>
       <PlateBanner />
+      <Shortcuts />
       {status.telemetry.errors.map((e) => (
         <Callout key={e.code} tone="critical" title={`Printer error ${e.code}`} actions={e.url && !status.simulated ? <a className="btn" href={e.url} target="_blank" rel="noreferrer">Look it up</a> : undefined}>
           Check the printer's screen for details before resuming.

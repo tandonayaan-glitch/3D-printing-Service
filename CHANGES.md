@@ -20,6 +20,11 @@ Other chats may push to the same branch: pull before you start and again before
 you push, and never force-push.
 ```
 
+## Shortcuts, costs, calendar, clear history
+
+Dashboard shortcut buttons, and pages for **Print costs** (your price per kg),
+**Print calendar** and **Bed clear history**.
+
 ## Printer settings menu
 
 The side menu has a **Printer settings** section: AMS options, Print options,

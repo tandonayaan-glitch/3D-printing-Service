@@ -398,6 +398,11 @@ def eject_bed(body: Eject, request: Request):
     return _run(request, body, lambda c: c.eject(body.height, body.style, body.dry_run, body.confirm, body.hit, area, body.skip_cooling))
 
 
+@router.get("/motion/eject/history")
+def eject_history(request: Request):
+    return services(request).control.eject_history()
+
+
 @router.post("/motion/park")
 def park(body: Park, request: Request):
     return _run(request, body, lambda c: c.park(body.position, body.confirm))

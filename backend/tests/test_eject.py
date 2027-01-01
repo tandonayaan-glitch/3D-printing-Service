@@ -184,3 +184,10 @@ def test_the_part_position_is_read_from_the_sliced_file(tmp_path):
     sample.write(target)
     area = toolpath.bounds(target, "Metadata/plate_1.gcode")
     assert 60 < area["x_from"] < 128 < area["x_to"] < 200
+
+
+def test_history_has_one_row_per_run(services, sim):
+    ready(sim)
+    services.control.eject(0, "unsure", confirm=True)
+    runs = services.control.eject_history()
+    assert [r["action"] for r in runs] == ["unsure bed clear"]
