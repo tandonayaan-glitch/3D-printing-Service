@@ -46,8 +46,9 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 - **Motion:** drag the toolhead, bed or gantry on a drawing of the printer.
 - **Clear bed (experimental):** push a finished part off with the toolhead.
   Never tried on a real A1; locked on a real printer until you have watched a dry run.
-- **Printer screen:** the touchscreen's print, camera, AMS and calibration options,
-  network and device details, and a list of what only the printer itself can do.
+- **Printer screen:** a tappable drawing of the A1's touchscreen (on the dashboard
+  too) and the same controls as a plain page, with a list of what only the printer
+  itself can do. The drawing is an approximation, not a copy.
 - How bed clearing works: [work.md](work.md).
 - **Live view:** camera beside a 3D view drawn from your sliced file.
 - **Find my printer:** fills in the address and serial number.
@@ -62,7 +63,8 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
   status again, and records the nozzle it reports.
 - **Library and queue:** sliced `.gcode.3mf` files in grid or list, search and
   sorting, compatibility badges, repeat counts and infinite repeat. Every copy
-  waits for you to confirm the plate is clear.
+  waits for you to confirm the plate is clear, unless you tick otherwise
+  ([work.md](work.md)).
 - **Colour Studio:** paint STL/3MF models (brush, smart fill, stripes, per
   object), save projects, export a painted 3MF; preview sliced toolpaths in 3D
   and choose which spool prints each colour; set AMS lite slot colours.

@@ -13,6 +13,7 @@ import json
 import threading
 import time
 
+from . import eject
 from .checks import check_plate, installed_nozzle, resolve_mapping
 from .control import IDLE_STATES, ControlService
 from .db import Database
@@ -27,6 +28,8 @@ from .printer.manager import PrinterManager
 # A file transfer starts nothing, so a failed one is safe to repeat.
 UPLOAD_TRIES = 3
 UPLOAD_WAIT_S = 5.0
+# Extra time after a bed clear's estimate before anything else may be sent.
+CLEAR_MARGIN_S = 30.0
 
 DEFAULT_OPTIONS = {
     "bed_levelling": True, "flow_cali": False, "vibration_cali": False,
@@ -44,6 +47,8 @@ class JobService:
         self.submitting_queue_id: int | None = None
         control.pending_reason = self._pending_reason
         monitor.on_print_finished = self._print_finished
+        # A half-done clear never carries over a restart: a person has to look.
+        self.db.set_setting("failed_clear", None)
 
     def _pending_reason(self) -> str | None:
         record = self.monitor.open_print()
@@ -169,7 +174,85 @@ class JobService:
             "has_unlimited": unlimited,
             "estimate_incomplete": unknown,
             "transfer": self.transfer,
+            "clear_failed": bool(self.db.get_setting("clear_failed")),
         }
+
+    # -- clearing a failed print ---------------------------------------------
+    def set_clear_failed(self, enabled: bool, confirm: bool = False) -> None:
+        if enabled:
+            if not self.manager.is_simulated and not self.db.get_setting("eject_allowed"):
+                raise Refused("First do a Clear bed dry run on your printer, watch it, and allow clearing")
+            if not confirm:
+                raise NeedsConfirmation(
+                    "When a queued print with Start without me fails, A1 Studio will push it off with nobody "
+                    "watching and start the next copy. It cannot see whether the part came off: a stuck part gets "
+                    "hit again and can damage the printer. This has never run on a real A1."
+                )
+        else:
+            self.db.set_setting("failed_clear", None)
+        self.db.set_setting("clear_failed", enabled)
+
+    def _plan_failed_clear(self, item: dict | None, record: dict) -> bool:
+        """Whether this failure may be cleared automatically; remembers what to do."""
+        if not item or record["state"] != "failed" or not self.db.get_setting("clear_failed"):
+            return False
+        if not json.loads(item["options"]).get("auto_next") or not record["file_id"]:
+            return False
+        last = self.db.all("SELECT state FROM prints WHERE queue_id=? ORDER BY id DESC LIMIT 2", (item["id"],))
+        if len(last) == 2 and all(p["state"] == "failed" for p in last):
+            self.monitor.notify("queue", "warning", "Failed twice in a row: not clearing again")
+            return False
+        try:
+            plate = self.library.plate(self.library.get(record["file_id"]), record["plate"] or 1)
+        except KeyError:
+            return False
+        # How tall the part got. Without both numbers it is not safe to guess.
+        layer = self.manager.status()["telemetry"]["layer"]
+        if layer is None or not plate.get("layer_height") or not plate.get("max_z"):
+            self.monitor.notify("queue", "warning", "Failed print height unknown: clear the bed yourself")
+            return False
+        height = round(max(1.0, min(layer * plate["layer_height"], plate["max_z"])), 1)
+        self.db.set_setting("failed_clear", {"height": height, "done_at": None, "waiting": None})
+        return True
+
+    def _clear_failed_tick(self, pending: dict) -> None:
+        """One step at a time: cool, push, wait for the moves, then let the queue go on."""
+        status = self.manager.status()
+        telemetry = status["telemetry"]
+        if not status["connected"] or telemetry["gcode_state"] not in IDLE_STATES:
+            return
+        if pending["done_at"]:
+            if time.time() >= pending["done_at"] and not self.control.motion_busy_for():
+                self.db.set_setting("failed_clear", None)
+                self.db.set_setting("part_on_plate", False)
+                self.control.set_plate_clear(True)
+                self.monitor.notify("queue", "info", "Failed print pushed off (not checked); carrying on")
+            return
+        waiting = None
+        if telemetry["errors"]:
+            waiting = "the printer still reports an error"
+        elif telemetry["bed_temp"] is None or telemetry["bed_temp"] > eject.MAX_BED_TEMP:
+            waiting = f"the bed to cool to {eject.MAX_BED_TEMP:g} C"
+        if waiting:
+            if telemetry["bed_target"]:
+                self.control.set_bed(0, confirm=True)
+            if pending["waiting"] != waiting:
+                self.db.set_setting("failed_clear", {**pending, "waiting": waiting})
+                self.monitor.notify("queue", "info", f"Before clearing the failed print, waiting for {waiting}")
+            return
+        height = pending["height"]
+        style = "tall" if height > eject.SHORT_MAX else "short"
+        try:
+            # Every lock of the Clear bed button still applies, homing included.
+            self.control.eject(height, style, confirm=True)
+        except (Refused, NeedsConfirmation) as exc:
+            self.db.set_setting("failed_clear", None)
+            self.set_paused(True, f"The failed print was not cleared: {exc}")
+            self.monitor.notify("queue", "warning", f"Queue paused: {exc}")
+            return
+        seconds = eject.plan(height, style)["seconds"]
+        self.db.set_setting("failed_clear", {**pending, "done_at": time.time() + seconds + CLEAR_MARGIN_S})
+        self.monitor.notify("queue", "info", f"Pushing the failed {height:g} mm print off the bed")
 
     # -- submission ----------------------------------------------------------
     def preflight(self, file_id: int, plate_index: int, options: dict) -> dict:
@@ -319,6 +402,9 @@ class JobService:
         """Start the next queued copy if, and only if, every condition holds."""
         if self.paused or self.monitor.open_print():
             return
+        if pending := self.db.get_setting("failed_clear"):
+            self._clear_failed_tick(pending)
+            return
         status = self.manager.status()
         if not status["connected"] or status["telemetry"]["gcode_state"] not in IDLE_STATES:
             return
@@ -352,13 +438,16 @@ class JobService:
             done = item["copies"] is not None and completed >= item["copies"]
             self.db.update("queue", item["id"], completed=completed, failed=failed,
                            state="done" if done else "pending")
-        if outcome != "success":
+        clearing = not self.paused and self._plan_failed_clear(item, record)
+        if outcome != "success" and not clearing:
             if not self.paused:
                 self.set_paused(True, f"Last print {outcome}. Take everything off the plate, check the "
                                       "nozzle is clean, then confirm the plate and resume")
         clears = self._clears_itself(item, record)
         self.db.set_setting("part_on_plate", not clears)
-        if clears and not self.paused:
+        if clearing:
+            self.monitor.notify("queue", "warning", "Print failed: it will be pushed off once the bed is cool")
+        elif clears and not self.paused:
             self.control.set_plate_clear(True)
             if self.next_item():
                 self.monitor.notify("queue", "info", "This file clears the bed: starting the next copy unchecked")
@@ -396,4 +485,6 @@ class JobService:
         if self.monitor.open_print():
             raise Refused("A print is still being tracked")
         self.db.set_setting("part_on_plate", False)
+        # Someone looked and took it off, so there is nothing left to push.
+        self.db.set_setting("failed_clear", None)
         self.control.set_plate_clear(True)

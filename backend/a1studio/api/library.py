@@ -51,6 +51,11 @@ class QueueAdd(Body):
     options: Options = Options()
 
 
+class ClearFailed(Body):
+    enabled: bool
+    confirm: bool = False
+
+
 class QueuePatch(Body):
     copies: int | None = None
     priority: int | None = None
@@ -193,6 +198,13 @@ def queue_patch(item_id: int, body: QueuePatch, request: Request):
 @router.delete("/queue/{item_id}")
 def queue_remove(item_id: int, request: Request):
     services(request).jobs.remove(item_id)
+    return {"ok": True}
+
+
+@router.put("/queue/clear-failed")
+def queue_clear_failed(body: ClearFailed, request: Request):
+    services(request).jobs.set_clear_failed(body.enabled, body.confirm)
+    services(request).db.event("config", "warning", f"Clearing failed prints turned {'on' if body.enabled else 'off'}")
     return {"ok": True}
 
 

@@ -26,6 +26,8 @@
   --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
   color-scheme: dark;
 }
+/* The drawn touchscreen is always dark and green, whatever the app's theme. */
+.a1-screen.dark { --bg: #0a0c0b; --panel: #111413; --panel-2: #1c211f; --line: #29302d; --line-strong: #3a423e; --field: #0a0c0b; --accent: #00ae42; --accent-text: #ffffff; --hue: #00ae42; }
 /* Accent colour, chosen in the sidebar. */
 :root[data-accent='emerald'] { --accent: #047857; }
 :root[data-accent='blue'] { --accent: #2563eb; }

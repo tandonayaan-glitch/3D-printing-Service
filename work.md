@@ -92,7 +92,8 @@ Example, 200 mm part:
 - It asks for confirmation, and cannot be stopped from the app once sent. Use the
   power switch.
 - Afterwards the plate counts as **not** clear until you confirm it.
-- Clear bed never starts by itself after a print.
+- Clear bed never starts by itself, except for failed queue prints if you turn
+  that on (below).
 
 ## Starting prints automatically
 
@@ -103,6 +104,22 @@ A ticked item starts **without anyone confirming the plate, including its first
 copy**. It is held back only when A1 Studio knows an earlier print left a part.
 It cannot see the plate: anything already on it, or a part that stays stuck,
 gets hit by the next print.
+
+## Failed prints in the queue
+
+Off by default: **If a print fails, push it off and carry on** on the Queue page.
+Turning it on needs the dry run and **Allow clearing** first, and a warning
+accepted. It applies only to jobs ticked **Start without me**.
+
+1. The print ends as failed (stopping it yourself does not count).
+2. The bed heater is switched off. It waits for 30 °C and for no printer error.
+3. The height is the layer it reached times the layer height. Up to 30 mm is a
+   short clear across the whole bed; over that, a tall clear.
+4. Once the moves have had time to finish, the next copy starts.
+
+It stops and pauses the queue if the printer is not homed, the clear is refused
+or the same job fails twice running. It skips nothing if the height is unknown:
+you clear the bed. **It cannot see whether the part came off.**
 
 ## First real test
 

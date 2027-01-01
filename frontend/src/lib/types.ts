@@ -51,6 +51,6 @@ export interface QueueItem {
 export interface Queue {
   paused: boolean; reason: string | null; plate_clear: boolean; items: QueueItem[];
   active: number | null; next: number | null; remaining_seconds: number; remaining_grams: number;
-  has_unlimited: boolean; estimate_incomplete: boolean;
+  has_unlimited: boolean; estimate_incomplete: boolean; clear_failed?: boolean;
 }
 export interface AppEvent { id: number; ts: number; kind: string; level: string; message: string }

@@ -2,6 +2,7 @@ import { ArrowUpRight, Cable, Check, CircleStop, Fan, FlaskConical, Flame, Gauge
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkline } from '../components/charts';
+import { A1Screen } from '../components/A1Screen';
 import { DashboardTiles } from '../components/DashboardTiles';
 import { Printer3D } from '../components/Printer3D';
 import { PrintPlayer } from '../components/PrintPlayer';
@@ -159,6 +160,10 @@ export default function Dashboard() {
           <CameraView fill />
         </Card>
       </div>
+
+      <Card title="Printer screen" actions={open('/screen', 'All options')}>
+        <A1Screen />
+      </Card>
 
       <DashboardTiles simulated={!!live.status?.simulated} />
 

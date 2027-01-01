@@ -48,6 +48,11 @@ export default function Queue() {
             <Stat label="Remaining time" value={`${duration(data.remaining_seconds)}${data.has_unlimited ? ' + ∞' : ''}`} sub={data.estimate_incomplete ? 'some files have no estimate' : undefined} />
             <Stat label="Remaining filament" value={`${data.remaining_grams} g${data.has_unlimited ? ' + ∞' : ''}`} />
           </div>
+          <label className="mt-3 flex items-start gap-2 border-t border-line pt-3 text-[13px]">
+            <input type="checkbox" className="mt-0.5" checked={!!data.clear_failed} onChange={(e) => run('/queue/clear-failed', { enabled: e.target.checked }, 'PUT')} />
+            <span>If a print fails, push it off and carry on
+              <span className="block text-xs text-muted">Only for jobs ticked Start without me. It waits for a 30 °C bed, and stops after two failures in a row.</span></span>
+          </label>
         </Card>
       )}
       {data && !data.items.length && (
