@@ -96,6 +96,9 @@ The queue is paused after every restart. Check the plate, then press **Resume**.
 
 ### Update
 
+On a Pi Zero 2 W, also build the web pages on your computer again and copy them
+over (see below), or the screens stay as they were.
+
 ```bash
 cd ~/printing
 ```

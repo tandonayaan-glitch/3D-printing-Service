@@ -55,6 +55,7 @@ const temps = () => Array.from({ length: 120 }, (_, i) => {
 });
 
 const at = { x: 128, y: 128, z: 100 };
+const behaviour = { realistic: false, random_faults: false };
 
 function get(path: string): unknown {
   const route = path.split('?')[0];
@@ -62,7 +63,7 @@ function get(path: string): unknown {
   const one = files.find((f) => route === `/files/${f.id}`);
   if (one) return { ...one, history: [] };
   const table: Record<string, () => unknown> = {
-    '/sim': () => ({ active: true, online: true, powered: true, gateway_down: false, speed: 60, state: t.gcode_state, can_resume_on_screen: false }),
+    '/sim': () => ({ active: true, online: true, powered: true, gateway_down: false, speed: 60, state: t.gcode_state, can_resume_on_screen: false, ...behaviour }),
     '/filament/materials': () => ['PLA', 'PLA-CF', 'PETG', 'TPU', 'ABS', 'ASA', 'PC', 'PA', 'PVA'].map((name) => ({ name, nozzle_min: 190, nozzle_max: 260 })),
     '/auth/state': () => ({ configured: true, authenticated: true, username: 'demo', csrf: 'demo', needs_setup_token: false }),
     '/auth/attempts': () => ({ devices: [], recent: [] }),
@@ -103,6 +104,7 @@ function post(path: string, body: Record<string, unknown>): boolean {
   else if (path === '/sim/action' && (body.action === 'finish' || body.action === 'fail')) Object.assign(t, { gcode_state: body.action === 'finish' ? 'FINISH' : 'FAILED', busy: false, progress: 100 });
   else if (path === '/control/preheat') { t.nozzle_target = t.nozzle_temp = body.material === 'PLA' ? 220 : body.material === 'TPU' ? 230 : 255; t.bed_target = t.bed_temp = body.material === 'PLA' ? 65 : body.material === 'TPU' ? 35 : 70; }
   else if (path === '/control/cooldown') { t.nozzle_target = t.bed_target = t.part_fan = 0; }
+  else if (path === '/sim/options') Object.assign(behaviour, body);
   else if (path === '/filament/change') t.active_tray = body.load ? Number(body.tray_id) : 255;
   else if (['/printer/sync', '/motion/park', '/filament/ams-action', '/filament/read-tag', '/filament/ams-settings', '/control/option'].includes(path)) return true;
   else if (path === '/control/skip-objects') t.skipped_objects = [...t.skipped_objects, ...(body.ids as number[])];

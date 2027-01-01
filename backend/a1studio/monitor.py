@@ -1,6 +1,8 @@
 """Turns telemetry into history, temperature samples, usage counters and notifications."""
 from __future__ import annotations
 
+import re
+
 import threading
 import time
 from typing import Callable
@@ -12,6 +14,12 @@ ACTIVE = {"RUNNING", "PAUSE", "PREPARE", "SLICING"}
 START_TIMEOUT = 120.0
 SAMPLE_SECONDS = 5.0
 TEMP_RETENTION = 14 * 86400
+
+
+
+def readable(name: str) -> str:
+    """The job name without the unique suffix used on the printer."""
+    return re.sub(r"_[0-9a-f]{8}$", "", name).replace("_", " ")
 
 
 class Monitor:
@@ -142,7 +150,7 @@ class Monitor:
         level = {"success": "success", "cancelled": "info"}.get(outcome, "error")
         word = {"success": "completed", "failed": "failed", "cancelled": "was cancelled"}.get(
             outcome, "ended with an unknown outcome")
-        self.notify("print", level, f"Print {record['name']} {word}", {"print_id": record["id"]})
+        self.notify("print", level, f"Print {readable(record['name'])} {word}", {"print_id": record["id"]})
         for hook in self.finished_hooks:
             hook(record)
         self.on_print_finished(record)

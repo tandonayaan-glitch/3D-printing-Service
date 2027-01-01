@@ -7,6 +7,7 @@ export interface NavItem { path: string; label: string; icon: LucideIcon; words?
 export const NAV: [string, NavItem[]][] = [
   ['Overview', [
     { path: '/', label: 'Dashboard', icon: LayoutDashboard, words: 'home status' },
+    { path: '/screen', label: 'Printer screen', icon: Smartphone, words: 'touchscreen settings' },
     { path: '/monitoring', label: 'Monitoring', icon: Activity, words: 'camera temperature chart' },
     { path: '/live', label: 'Live view', icon: Video, words: '3d camera watch' },
   ]],
@@ -16,7 +17,6 @@ export const NAV: [string, NavItem[]][] = [
     { path: '/ams', label: 'AMS lite', icon: Layers3, words: 'colour slot spool load unload filament' },
     { path: '/filament', label: 'Filament', icon: Box, words: 'extruder load unload spool' },
     { path: '/nozzles', label: 'Nozzles', icon: CircleDot },
-    { path: '/screen', label: 'Printer screen', icon: Smartphone, words: 'touchscreen settings' },
   ]],
   ['Printer settings', [
     { path: '/ams-options', label: 'AMS options', icon: RefreshCw, words: 'auto refill retry spool insert startup remaining' },

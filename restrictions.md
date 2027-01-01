@@ -70,6 +70,7 @@ Each was skipped or limited as described; everything else was built.
 
 ## Simulator
 
-It imitates the printer's messages, not its physics or firmware. Timings, error
+It imitates the printer's messages, not its physics or firmware, including in its
+"Like a real A1" mode. Timings, error
 codes and the behaviour after a power cut are invented approximations and prove
 nothing about a real A1. Its camera is a still picture.

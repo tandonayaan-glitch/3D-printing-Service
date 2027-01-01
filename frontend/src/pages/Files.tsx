@@ -102,7 +102,7 @@ export default function Library() {
   const selected = data?.files.find((f) => f.id === open);
 
   const upload = (
-    <Dropzone onUploaded={(f) => { reload(); setOpen(f.id); }} className="!border-0">
+    <Dropzone onUploaded={(f) => { reload(); setOpen(f.id); }} className="!border-0" button={false}>
       {(busy) => <span className="btn-primary pointer-events-none">{busy ? <LoaderCircle size={14} className="animate-spin" aria-hidden /> : <Upload size={14} aria-hidden />}{busy ? 'Reading…' : 'Upload'}</span>}
     </Dropzone>
   );

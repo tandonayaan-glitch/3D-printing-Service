@@ -6,6 +6,8 @@ A private, LAN-only control centre and print queue for one Bambu Lab A1.
 > been verified on a physical A1** — follow [HARDWARE_TESTING.md](HARDWARE_TESTING.md)
 > before trusting it with the machine.
 
+Every command for every device is in [commands.md](commands.md).
+
 ## Install
 
 Needs Python 3.10+, Node.js 22.12+ (or 20.19+) and git.
@@ -43,6 +45,11 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 
 - **AMS lite:** choose colours, load and unload each slot, spool left (tagged spools),
   auto refill and tag reading.
+- **Phone taskbar:** swipe it for every printer page, the touchscreen first.
+- **After every print** the head parks at X 0, Y 255, Z 200 so the position is
+  known again. Nothing is pushed off by this.
+- **Simulator:** a quick mode and a **Like a real A1** mode (slow heating and
+  cooling, start-up stages, timed filament changes, optional random faults).
 - **Motion:** drag the toolhead, bed or gantry on a drawing of the printer.
 - **Clear bed (experimental):** push a finished part off with the toolhead.
   Never tried on a real A1; locked on a real printer until you have watched a dry run.
@@ -56,8 +63,8 @@ LAN Only Mode disconnects the printer from Bambu's cloud and Handy app.
 - **Find my printer:** fills in the address and serial number.
 - **What to buy or install:** [needed/needed.md](needed/needed.md).
 - **Dashboard:** 3D view of the printer and AMS lite (drag to turn), progress and finish time, temperatures with
-  history, fans, spools, camera, queue, recent prints, connection. While nothing
-  is connected it shows clearly labelled sample data with controls disabled.
+  history, fans, spools, camera, queue, recent prints, connection. With no
+  printer set up it shows the set-up steps.
 - **Printer:** temperatures, fan, light, speed; jog, home and position;
   load, unload, extrude; nozzle records. One-tap preheat, cool down, park moves
   and camera snapshot; AMS retry, tag reading, auto refill and empty-feed detection.
@@ -140,7 +147,9 @@ does not accept plain-HTTP LAN addresses, so phones need an HTTPS domain.
 
 ## Reach it from anywhere
 
-Use a private network such as [Tailscale](https://tailscale.com/download) instead
+To sign in from any device, see "Open it from anywhere" in
+[commands.md](commands.md). The safer option, if only your own devices need it:
+use a private network such as [Tailscale](https://tailscale.com/download) instead
 of putting A1 Studio on a public address. Install it on the computer running
 A1 Studio and on your phone, sign in to both with the same account, then start
 A1 Studio with the computer's Tailscale name allowed:

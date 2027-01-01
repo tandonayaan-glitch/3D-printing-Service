@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { api } from '../lib/api';
-import { CableCar, Check, CheckCheck, CircleSlash, ListChecks, MemoryStick, Repeat, Wifi, CirclePlay, Eraser, FastForward, PlugZap, Power, PowerOff, RadioTower, ServerCrash, Unplug, X, XOctagon, type LucideIcon } from 'lucide-react';
+import { Cable, Fan, Footprints, Layers, ShieldAlert, Thermometer, CableCar, Check, CheckCheck, CircleSlash, ListChecks, MemoryStick, Repeat, Wifi, CirclePlay, Eraser, FastForward, PlugZap, Power, PowerOff, RadioTower, ServerCrash, Unplug, X, XOctagon, type LucideIcon } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
 import { Segmented } from '../components/ui';
 
-interface Sim { active: boolean; online?: boolean; powered?: boolean; gateway_down?: boolean; speed?: number; state?: string; can_resume_on_screen?: boolean }
+interface Sim { active: boolean; online?: boolean; powered?: boolean; gateway_down?: boolean; speed?: number; state?: string; can_resume_on_screen?: boolean; realistic?: boolean; random_faults?: boolean }
 
 /** Scenario controls for the built-in simulator. The server refuses them on any other connection. */
 export function SimPanel({ close }: { close: () => void }) {
@@ -51,12 +51,33 @@ export function SimPanel({ close }: { close: () => void }) {
               </div>
               <p className="mt-1 text-xs text-muted">Pause, resume and stop with the normal controls.</p>
             </section>
+            <section>
+              <h3 className="label mb-1.5">Behaviour</h3>
+              <Segmented label="Behaviour" value={data?.realistic ? 'real' : 'quick'} options={[['quick', 'Quick'], ['real', 'Like a real A1']]}
+                onChange={(v) => run('/sim/options', { realistic: v === 'real', random_faults: !!data?.random_faults })} />
+              <p className="mt-1 text-xs text-muted">{data?.realistic
+                ? 'Heating and cooling take minutes, a print homes and levels first, filament changes take time and spools run down. Use 1× for real timings.'
+                : 'Fast heating and instant filament changes, for trying buttons.'}</p>
+              <label className="mt-2 flex items-center gap-2 text-[13px]">
+                <input type="checkbox" checked={!!data?.random_faults} onChange={(e) => run('/sim/options', { realistic: !!data?.realistic, random_faults: e.target.checked })} />
+                Random problems while printing
+              </label>
+            </section>
             {group('Problems during a print', <>
               {action('filament_runout', 'Filament runs out', Unplug, state === 'RUNNING', 'Pauses the print')}
               {action('nozzle_clog', 'Nozzle clog', XOctagon, state === 'RUNNING', 'Hardware fault')}
               {action('fail', 'Print fails', ServerCrash, printing, 'Ends as failed')}
               {action('finish', 'Finish now', CheckCheck, state === 'RUNNING' || state === 'PAUSE', 'Jump to 100%')}
               {action('clear_errors', 'Clear errors', Eraser, !!data?.online, 'As on the screen')}
+            </>)}
+            {group('More faults (pause the print)', <>
+              {action('first_layer', 'First layer error', Layers, state === 'RUNNING', 'Poor first layer')}
+              {action('skipped_step', 'Skipped step', Footprints, state === 'RUNNING', 'Axis lost position')}
+              {action('heat_fault', 'Nozzle heat fault', Thermometer, state === 'RUNNING', 'Never auto-resumed')}
+              {action('bed_fault', 'Bed heat fault', Thermometer, state === 'RUNNING', 'Never auto-resumed')}
+              {action('fan_low', 'Hotend fan slow', Fan, state === 'RUNNING', 'Overheat risk')}
+              {action('ams_lost', 'AMS disconnects', Cable, state === 'RUNNING', 'Lost connection')}
+              {action('cover_fell', 'Toolhead cover falls', ShieldAlert, state === 'RUNNING', 'Never auto-resumed')}
             </>)}
             {group('Printer conditions', <>
               {action('swap_spools', 'Swap spools', Repeat, !!data?.online && !printing, 'Colours move round')}
@@ -88,7 +109,7 @@ export function SimPanel({ close }: { close: () => void }) {
                 </div>
               )}
             </section>
-            <p className="text-xs text-muted">Watch Recovery while you try these.</p>
+            <p className="text-xs text-muted">Watch Recovery while you try these. It is an imitation: its timings and faults are chosen to be plausible and prove nothing about your A1.</p>
           </>
         )}
       </div>

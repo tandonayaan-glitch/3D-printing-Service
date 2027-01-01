@@ -22,7 +22,7 @@ export function BedClear({ start, label = 'Clear bed' }: { start?: Style; label?
   return (
     <>
       <button className="btn" onClick={() => setOpen(true)} aria-label={label} title="Push the finished part off the bed">
-        <Eraser size={14} aria-hidden /><span className={start ? '' : 'hidden sm:inline'}>{label}</span>
+        <Eraser size={14} aria-hidden /><span className={start || label !== 'Clear bed' ? '' : 'hidden sm:inline'}>{label}</span>
       </button>
       {/* On the body: inside the top bar it would sit under the phone's tab bar. */}
       {open && createPortal(<Panel start={start} close={() => setOpen(false)} />, document.body)}

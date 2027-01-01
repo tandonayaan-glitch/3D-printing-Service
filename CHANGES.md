@@ -123,6 +123,15 @@ parts, Z 250 if the height is unknown) so the app knows the position again. It
 does **not** clear the bed: the owner's G-code knocks the part off. Skipped if
 the printer is not homed. No ESP32 is needed. Never run on a real A1.
 
+## Layout, taskbar and a more realistic simulator
+
+- Phone taskbar scrolls and has a slot for every printer page, touchscreen first.
+  **Printer screen** is near the top of the side menu; menu groups fold.
+- Compact dashboard shortcuts on phones, smaller page headers, one upload button
+  in the Library, readable print names.
+- Simulator **Like a real A1** mode and seven more faults. Its timings are chosen,
+  not measured.
+
 ## Where things are
 
 | What | Where |
@@ -189,16 +198,18 @@ cd backend; ..\.venv\Scripts\python.exe -m pytest
 cd frontend; npm run check
 ```
 
-Last results (Linux, 2027-01-01): 270 backend tests passed, 21 frontend tests
-passed, `tools/e2e.sh` passed. The newest changes have not been run on Windows.
+Last results (Linux, 2027-01-01): 294 backend tests passed, 21 frontend tests
+passed, `tools/e2e.sh` passed, ESP32 firmware built, fresh Linux install worked. The newest changes have not been run on Windows.
 
 The demo does not update itself: run `python frontend/demo/build.py`, then put
 `frontend/demo/dist/a1-studio-demo.html` on `gh-pages` as `index.html`.
 
 ## Still open
 
-- Put the work on `main` (asked, not answered).
 - The repository was renamed to `printing`; the old demo address is dead.
-- Public address for the real app: needs a personal, always-on computer at home.
-  The work laptop's web filter blocks Tailscale; do not work around it.
+- Public address: steps are in [commands.md](commands.md) (Tailscale Funnel on the
+  Pi, Google sign-in only). Not set up yet. The work laptop's web filter blocks
+  Tailscale; do not work around it.
+- The public demo has no sign-in screen: build it on the computer that has
+  `data/demo-access.json` to add one.
 - Run [HARDWARE_TESTING.md](HARDWARE_TESTING.md) on the real printer.

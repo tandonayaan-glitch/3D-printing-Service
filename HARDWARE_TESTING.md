@@ -86,6 +86,11 @@ Add `--lan` only if another device (or a gateway) must reach it.
       above the nozzle tip and 56 mm behind it (Bambu's profile figures)
 - [ ] Do not tick "Allow" or use Tall clear until the short one has behaved several times
 
+**Parking after a print**
+
+- [ ] After the first print, watch the head go up to Z 200, then X 0 and Y 255,
+      without touching anything on the plate
+
 ## 7. Printing
 - [ ] Upload a small real Bambu Studio export; check thumbnail, time, weight, nozzle
 - [ ] Colour Studio → Print preview shows its toolpaths

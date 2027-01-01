@@ -1,4 +1,4 @@
-import { Bell, CircleStop, FlaskConical, Maximize, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, LogOut, LayoutDashboard, Library, Palette, SlidersHorizontal, Layers3, ListOrdered, Gauge } from 'lucide-react';
+import { Bell, ChevronDown, CircleStop, FlaskConical, Maximize, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, LogOut } from 'lucide-react';
 import { FormEvent, lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BedClear } from './components/BedClear';
@@ -32,6 +32,7 @@ import Recovery from './pages/Recovery';
 import Settings from './pages/Settings';
 import Setup from './pages/Setup';
 import Upload from './pages/Upload';
+import { TabBar } from './shell/TabBar';
 import { CommandMenu } from './shell/CommandMenu';
 import { HUES, ITEMS, NAV } from './shell/nav';
 import { SimPanel } from './shell/SimPanel';
@@ -250,6 +251,12 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
   useEffect(() => { document.title = `${current?.label ?? 'A1 Studio'} · A1 Studio`; }, [current]);
 
   const narrow = collapsed && !drawer;
+  const [folded, setFolded] = useState<string[]>(() => (stored('folded') ?? 'Insights,System').split(',').filter(Boolean));
+  const fold = (group: string) => {
+    const next = folded.includes(group) ? folded.filter((g) => g !== group) : [...folded, group];
+    write('folded', next.join(','));
+    setFolded(next);
+  };
   const collapse = () => { write('sidebar', collapsed ? 'open' : 'collapsed'); setCollapsed(!collapsed); };
 
   return (
@@ -262,10 +269,17 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
           </button>
         </div>
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-3">
-          {NAV.map(([group, items]) => (
+          {NAV.map(([group, items]) => {
+            const open = narrow || !folded.includes(group) || items.some((i) => i.path === location.pathname);
+            return (
             <div key={group} className={narrow ? 'border-t border-line py-1.5 first:border-0' : 'pt-2'}>
-              {!narrow && <div className="label px-2 pb-1" style={{ color: `color-mix(in srgb, ${HUES[group]} 72%, var(--text))` }}>{group}</div>}
-              {items.map(({ path: to, label, icon: Icon }) => (
+              {!narrow && (
+                <button className="label flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1 hover:bg-panel-2" aria-expanded={open}
+                  onClick={() => fold(group)} style={{ color: `color-mix(in srgb, ${HUES[group]} 72%, var(--text))` }}>
+                  {group}<ChevronDown size={12} className={open ? '' : '-rotate-90'} aria-hidden />
+                </button>
+              )}
+              {open && items.map(({ path: to, label, icon: Icon }) => (
                 <NavLink key={to} to={to} end title={narrow ? label : undefined} aria-label={label} style={{ ['--hue' as string]: HUES[group] }} className={({ isActive }) =>
                   `relative flex h-8 items-center gap-2.5 rounded-md lg:h-7 text-[13px] font-medium transition-colors ${narrow ? 'justify-center' : 'px-2'} ${isActive ? 'nav-active text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}>
                   {({ isActive }) => (<>
@@ -276,7 +290,8 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
                 </NavLink>
               ))}
             </div>
-          ))}
+            );
+          })}
         </div>
         {!narrow && (
           <div className="flex items-center justify-between border-t border-line px-4 py-2" role="group" aria-label="Accent colour">
@@ -341,14 +356,7 @@ function Shell({ username, signedOut }: { username: string; signedOut: () => voi
         </main>
       </div>
 
-      <nav aria-label="Quick" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-8 border-t border-line bg-panel lg:hidden">
-        {([['/', 'Home', LayoutDashboard], ['/control', 'Printer', SlidersHorizontal], ['/ams', 'AMS', Layers3], ['/queue', 'Queue', ListOrdered], ['/readings', 'Details', Gauge], ['/colour', 'Studio', Palette], ['/library', 'Files', Library]] as const).map(([to, label, Icon]) => (
-          <NavLink key={to} to={to} end className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-muted'}`}>
-            <Icon size={18} aria-hidden />{label}
-          </NavLink>
-        ))}
-        <button className="flex cursor-pointer flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted" onClick={() => setDrawer(true)}><Menu size={18} aria-hidden />More</button>
-      </nav>
+      <TabBar more={() => setDrawer(true)} />
 
       <CommandMenu open={command} close={() => setCommand(false)} />
       {sim && <SimPanel close={() => setSim(false)} />}

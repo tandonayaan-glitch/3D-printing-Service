@@ -4,7 +4,7 @@ import { AmsActions } from '../components/AmsActions';
 import { DeviceFacts, NetworkFacts, SCREEN_ONLY } from '../components/PrinterFacts';
 import { Calibration, CAMERA_OPTIONS, OptionRows, PRINT_OPTIONS } from '../components/PrinterOptions';
 import { Card, Disconnected, Page, Unavailable } from '../components/ui';
-import { duration, value } from '../lib/format';
+import { duration, value, jobName } from '../lib/format';
 import { useStore } from '../lib/store';
 
 function ScreenOnly() {
@@ -97,7 +97,7 @@ export function AllReadings() {
       <Disconnected />
       <div className="grid gap-4 md:grid-cols-2">
         <Readings title="Print" icon={Activity} rows={[
-          ['State', value(t.gcode_state)], ['Stage', value(t.stage)], ['Job', value(t.job_name)], ['Progress', value(t.progress, '%')],
+          ['State', value(t.gcode_state)], ['Stage', value(t.stage)], ['Job', t.job_name ? jobName(t.job_name) : '—'], ['Progress', value(t.progress, '%')],
           ['Layer', `${value(t.layer)} of ${value(t.total_layers)}`], ['Time left', t.remaining_min == null ? '—' : duration(t.remaining_min * 60)],
           ['Speed mode', value(t.speed_name)], ['Speed', value(t.speed_percent, '%')], ['Skipped objects', t.skipped_objects.join(', ') || 'none'],
           ['Plate confirmed clear', yes(live.plate_clear)],

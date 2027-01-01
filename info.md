@@ -39,6 +39,7 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 | Printer search (`discovery.py`, UDP 2021) | Unit tests with a local packet; **not tried with a real A1** |
 | Self-test of every control (`selftest.py`) | Automated tests and walkthrough |
 | Bed clearing (`eject.py`) | Unit tests and simulator only; **never run on a real A1** |
+| Park after every print (`jobs.py`) | Simulator only; **never run on a real A1** |
 | Linux gateway | Installed, paired and driven on x86 with a simulated printer |
 | Termux gateway | Same agent; installer never run on Android |
 | ESP32-S3 | Compiles (IDF 5.4); allowlist host-tested; never run |
@@ -47,12 +48,13 @@ been verified on a real A1, Raspberry Pi, Android phone or ESP32.**
 
 | Check | Result |
 |---|---|
-| `pytest` (Linux, with `CJSON_DIR`) | 243 passed |
-| `npm test` (vitest) | 19 passed |
+| `pytest` (Linux, with `CJSON_DIR`) | 294 passed |
+| `npm test` (vitest) | 21 passed |
 | `npm run typecheck`, `npm run lint` (oxlint), `npm run build` | clean |
 | `mypy`, `ruff check .` | clean |
 | `tools/e2e.sh` (Linux; not on Windows) | all workflows OK, 0 layout problems, 0 page errors, 0 external requests |
-| `tools/verify_with_bambu_studio.sh` | painted project sliced in two colours and read back |
+| `tools/verify_with_bambu_studio.sh` | painted project sliced in two colours and read back (not re-run since) |
+| `server/linux/install.sh` on a fresh clone, with and without Node | worked on x86; never on a Pi |
 | `idf.py build` (ESP32-S3) | built, no warnings |
 | `npm audit`, `pip-audit` | no known vulnerabilities |
 
@@ -204,6 +206,12 @@ gateways use `/api/gateway/v1/*` with tokens.
     addresses are entered on the owner's computer, never committed), touch and
     home-screen support, shorter dashboard, queue time fix.
 
+19. Merged into `main`, which is now where work happens. `commands.md` (all
+    devices, Pi Zero 2 W, public access with Funnel). After every finished print
+    the head parks at X 0, Y 255, Z 200; no bed clear (the owner's G-code removes
+    the part). Scrollable phone taskbar, folding menu, spacing fixes, realistic
+    simulator mode.
+
 ## Owner preferences and decisions
 
 - Wants a modern, rounded, colourful look and realistic A1 + **AMS lite** drawings.
@@ -215,9 +223,8 @@ gateways use `/api/gateway/v1/*` with tokens.
 - A private demo page (sample data, single HTML file) is kept up to date with
   `python3 frontend/demo/build.py`; it is private to the owner's Claude account.
 
-- On 2026-12-31 the owner asked to "connect it to the domain". Not done: which
-  domain, and public or private access, are still open. Before any public route:
-  a stronger password, HTTPS, and a second gate in front of the sign-in page.
+- On 2027-01-01 the owner asked to reach the app from anywhere, including devices
+  they do not own, and accepted that. Use Funnel with Google sign-in only.
 
 ## E. Next steps
 
@@ -227,7 +234,7 @@ gateways use `/api/gateway/v1/*` with tokens.
 - Then: flash the ESP32; try the Termux installer on the phone (ask about the
   owner's existing Termux setup first); open a painted 3MF in the Bambu Studio app.
 - Ideas not started: server-side paint projects, OrcaSlicer export check,
-  built-in HTTPS certificate generation.
+  a view-only account.
 
 ## F. Run
 
@@ -258,7 +265,6 @@ ESP32 allowlist test: `CJSON_DIR=$IDF_PATH/components/json/cJSON pytest`.
 
 1. Read this file. 2. Inspect the repository and run the tests. 3. Verify the
 status table. 4. Continue from section E. 5. Do not rebuild working features.
-6. Update this file before ending. 7. Work on the current branch
-`claude/vibrant-wozniak-ln6gwo`; the owner asked on 2026-12-31 for GitHub to be
-kept updated; no pull request, merge or deploy unless asked; never force-push;
-never commit secrets, passwords or `data/`.
+6. Update this file before ending. 7. Work on `main` (owner's request,
+2027-01-01). Other chats push too: pull first, never force-push. No deploy unless
+asked; never commit secrets, passwords, email addresses or `data/`.

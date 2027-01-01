@@ -16,9 +16,9 @@ export function Page({ title, description, actions, children, className = '' }: 
     <div className={`page-enter mx-auto w-full max-w-[1600px] space-y-4 ${className}`} style={{ ['--hue' as string]: hueOf(pathname) }}>
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {Icon && <span className="hue-tile h-11 w-11 shrink-0"><Icon size={21} aria-hidden /></span>}
+          {Icon && <span className="hue-tile hidden h-11 w-11 shrink-0 sm:grid"><Icon size={21} aria-hidden /></span>}
           <div className="min-w-0">
-            <h1 className="text-[22px] font-semibold leading-7 tracking-[-0.02em]">{title}</h1>
+            <h1 className="text-[19px] sm:text-[22px] font-semibold leading-7 tracking-[-0.02em]">{title}</h1>
             {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
           </div>
         </div>

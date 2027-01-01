@@ -17,11 +17,17 @@ router = APIRouter(prefix="/api/sim", tags=["simulator"], dependencies=[Depends(
 
 Action = Literal["disconnect", "reconnect", "power_cut", "restore_power", "resume_on_screen", "filament_runout",
                  "nozzle_clog", "fail", "finish", "clear_errors", "gateway_drop", "gateway_restore",
-                 "swap_spools", "empty_slot", "weak_wifi", "remove_sd"]
+                 "swap_spools", "empty_slot", "weak_wifi", "remove_sd",
+                 "heat_fault", "bed_fault", "first_layer", "skipped_step", "ams_lost", "fan_low", "cover_fell"]
 
 
 class Scenario(Body):
     action: Action
+
+
+class Options(Body):
+    realistic: bool
+    random_faults: bool
 
 
 class Speed(Body):
@@ -46,6 +52,13 @@ def action(body: Scenario, request: Request):
     link = _simulator(request)
     link.scenario(body.action)
     services(request).db.event("simulator", "info", f"Simulated: {body.action.replace('_', ' ')}")
+    return {"active": True, **link.scenario_state()}
+
+
+@router.post("/options")
+def options(body: Options, request: Request):
+    link = _simulator(request)
+    link.realistic, link.random_faults = body.realistic, body.random_faults
     return {"active": True, **link.scenario_state()}
 
 

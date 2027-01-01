@@ -14,7 +14,7 @@ export function Shortcuts() {
     <button className="btn !h-16 flex-col !gap-1" disabled={disabled} onClick={run}><Icon size={20} className="text-accent" aria-hidden />{label}</button>
   );
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 [&>button]:!h-16" role="group" aria-label="Shortcuts">
+    <div className="grid grid-cols-5 gap-1.5 sm:gap-2 [&>button]:!h-16 [&>button]:flex-col [&>button]:!gap-1 [&>button]:!px-1 [&>button]:!whitespace-normal [&>button]:text-center [&>button]:leading-tight max-sm:[&>button]:text-[11px]" role="group" aria-label="Shortcuts">
       {big('Preheat PLA', Flame, busy || !can('temperature_control'), () => send('/control/preheat', { material: 'PLA' }, 'Preheating for PLA'))}
       {big('Cool down', Snowflake, busy || !can('temperature_control'), () => send('/control/cooldown', {}, 'Heaters and fan off'))}
       {big(t?.light_on ? 'Light off' : 'Light on', Lightbulb, !can('light_control'), () => send('/control/light', { on: !t?.light_on }, 'Light changed'))}

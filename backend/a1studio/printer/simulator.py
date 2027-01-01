@@ -6,6 +6,8 @@ hardware. Behaviour is an approximation and proves nothing about a real A1.
 from __future__ import annotations
 
 import copy
+import math
+import random
 import re
 import shutil
 import threading
@@ -18,6 +20,17 @@ from .ftps import StorageError
 from .model import SPEED_LEVELS
 
 AMBIENT = 23.0
+
+# "Like a real A1" figures: plausible values chosen for the simulator, not measured on a printer.
+HEAT_RATE = {"nozzle": 3.0, "bed": 0.7}          # degrees a second
+COOL_CONSTANT = {"nozzle": 0.012, "bed": 0.004}  # Newton cooling, so the last degrees are slow
+CHANGE_UNLOAD_S, CHANGE_LOAD_S = 20.0, 25.0
+FAULT_EVERY_S = 900.0                            # average printing time between random faults
+# What a print does before its first layer: (stage code, seconds, or None to wait for a temperature)
+PREPARE_STEPS = ((2, None), (13, 15.0), (1, 60.0), (7, None), (14, 12.0))
+# Faults that pause a print, by the stage code the printer reports.
+FAULT_STAGES = {"heat_fault": 20, "bed_fault": 21, "first_layer": 34, "skipped_step": 23,
+                "ams_lost": 26, "fan_low": 27, "cover_fell": 17}
 
 
 class SimulatedStorage:
@@ -84,6 +97,11 @@ class SimulatedPrinter:
         self._on_status: Callable[[bool, str | None], None] = lambda *_: None
         self.online = False
         self.file_times = file_times  # take duration and layer count from the file
+        self.realistic, self.random_faults = False, False
+        self.random = random.Random()
+        self._phase, self._phase_time = 0, 0.0
+        self._change: dict[str, float] | None = None
+        self._spool_at_start = 100.0
         self.powered, self.gateway_down = True, False
         self._interrupted_job: dict[str, Any] | None = None
         self._elapsed = 0.0
@@ -131,6 +149,7 @@ class SimulatedPrinter:
     def scenario_state(self) -> dict:
         return {"online": self.online, "powered": self.powered, "gateway_down": self.gateway_down,
                 "speed": self.speed, "state": self.data["gcode_state"],
+                "realistic": self.realistic, "random_faults": self.random_faults,
                 "can_resume_on_screen": self.powered and self._interrupted_job is not None}
 
     def scenario(self, action: str) -> None:
@@ -181,6 +200,10 @@ class SimulatedPrinter:
             stage, code = (6, 0x07008011) if action == "filament_runout" else (35, 0x03008014)
             with self._lock:
                 data.update(gcode_state="PAUSE", stg_cur=stage, print_error=code)
+        elif action in FAULT_STAGES:
+            need(data["gcode_state"] == "RUNNING", "Start a print first")
+            with self._lock:
+                data.update(gcode_state="PAUSE", stg_cur=FAULT_STAGES[action])
         elif action == "fail":
             need(printing, "Start a print first")
             self.inject_error()
@@ -278,7 +301,15 @@ class SimulatedPrinter:
             tray.update(tray_type=body["tray_type"], tray_color=body["tray_color"],
                         nozzle_temp_min=str(body["nozzle_temp_min"]), nozzle_temp_max=str(body["nozzle_temp_max"]))
         elif command == "ams_change_filament":
-            data["ams"]["tray_now"] = str(body["target"])
+            if self.realistic:
+                if self._change:
+                    return "a filament change is already running"
+                loaded = data["ams"]["tray_now"] not in ("254", "255")
+                self._change = {"target": float(body["target"]), "left": CHANGE_LOAD_S,
+                                "unload": CHANGE_UNLOAD_S if loaded else 0.0}
+                data["nozzle_target_temper"] = float(body.get("tar_temp") or 220)
+            else:
+                data["ams"]["tray_now"] = str(body["target"])
         elif command == "project_file":
             if active:
                 return "printer busy"
@@ -292,6 +323,8 @@ class SimulatedPrinter:
                 layers = self._read_file(name, str(body.get("param", ""))) or layers
             mapping = [slot for slot in body.get("ams_mapping") or [] if slot >= 0]
             data["ams"]["tray_now"] = str(mapping[0] if body.get("use_ams") and mapping else 254)
+            self._phase, self._phase_time, self._change = 0, 0.0, None
+            self._spool_at_start = float((self._tray() or {}).get("remain", 100))
             data.update(
                 gcode_state="PREPARE", stg_cur=2, mc_percent=0, layer_num=0, total_layer_num=layers,
                 subtask_name=body.get("subtask_name", name), gcode_file=name, s_obj=[],
@@ -340,8 +373,106 @@ class SimulatedPrinter:
             bed_target_temper=0, cooling_fan_speed="0",
         )
 
+    def _tray(self) -> dict | None:
+        """The AMS slot that is loaded, if one is."""
+        now = int(self.data["ams"]["tray_now"])
+        trays = self.data["ams"]["ams"][0]["tray"]
+        return trays[now] if 0 <= now < len(trays) else None
+
+    # -- like a real printer -------------------------------------------------
+    def _heat(self, name: str, seconds: float) -> None:
+        current = getattr(self, f"_{name}")
+        target = self.data[f"{name}_target_temper"]
+        goal = max(target, AMBIENT)
+        if current < goal:
+            current = min(goal, current + HEAT_RATE[name] * seconds)
+        else:
+            current = goal + (current - goal) * math.exp(-COOL_CONSTANT[name] * seconds)
+        setattr(self, f"_{name}", current)
+        # A held temperature wobbles a little, as a real sensor does.
+        wobble = self.random.uniform(-0.4, 0.4) if target and abs(current - target) < 0.5 else 0.0
+        self.data[f"{name}_temper"] = round(current + wobble, 1)
+
+    def _change_filament(self, seconds: float) -> None:
+        change, data = self._change, self.data
+        if not change or self._nozzle < data["nozzle_target_temper"] - 5:
+            return  # the nozzle heats first
+        if change["unload"] > 0:
+            change["unload"] -= seconds
+            data["stg_cur"] = 22
+            if change["unload"] <= 0:
+                data["ams"]["tray_now"] = "255"
+            return
+        change["left"] -= seconds
+        data["stg_cur"] = 24
+        if change["left"] <= 0:
+            data["ams"]["tray_now"] = str(int(change["target"]))
+            data["stg_cur"] = 0 if data["gcode_state"] == "PAUSE" else -1
+            self._change = None
+
+    def _prepare(self, seconds: float) -> None:
+        data = self.data
+        stage, length = PREPARE_STEPS[self._phase]
+        data["stg_cur"] = stage
+        self._phase_time += seconds
+        if length is None:
+            name, margin = ("bed", 2) if stage == 2 else ("nozzle", 5)
+            done = getattr(self, f"_{name}") >= data[f"{name}_target_temper"] - margin
+        else:
+            done = self._phase_time >= length
+        if not done:
+            return
+        if stage == 13:
+            data["home_flag"] = 7
+        self._phase, self._phase_time = self._phase + 1, 0.0
+        if self._phase >= len(PREPARE_STEPS):
+            data.update(gcode_state="RUNNING", stg_cur=0, home_flag=7)
+
+    def _advance_print(self, seconds: float) -> None:
+        data = self.data
+        self._elapsed += seconds * SPEED_LEVELS[data["spd_lvl"]][1] / 100
+        fraction = min(1.0, self._elapsed / self.print_seconds)
+        layer = max(1, int(fraction * data["total_layer_num"]))
+        data.update(
+            mc_percent=int(fraction * 100), layer_num=layer,
+            mc_remaining_time=int((self.print_seconds - self._elapsed) / 60),
+            # No part cooling on the first layer of a real print.
+            cooling_fan_speed="0" if self.realistic and layer <= 1 else "15",
+        )
+        if self.realistic and (tray := self._tray()):
+            tray["remain"] = max(0, round(self._spool_at_start - fraction * 4))
+        if fraction >= 1.0:
+            self._end("FINISH")
+            data["mc_percent"] = 100
+
+    def _step_real(self, seconds: float) -> None:
+        fault = None
+        with self._lock:
+            data = self.data
+            self._heat("nozzle", seconds)
+            self._heat("bed", seconds)
+            data["heatbreak_fan_speed"] = "15" if self._nozzle > 50 else "0"
+            self._change_filament(seconds)
+            if data["gcode_state"] == "PREPARE":
+                self._prepare(seconds)
+            elif data["gcode_state"] == "RUNNING":
+                self._advance_print(seconds)
+                if self.random_faults and data["gcode_state"] == "RUNNING" \
+                        and self.random.random() < seconds / FAULT_EVERY_S:
+                    fault = self.random.choice(["filament_runout", "nozzle_clog", "skipped_step", "fan_low"])
+        if fault:
+            self.scenario(fault)
+
     def step(self, seconds: float) -> None:
         """Advance simulated time."""
+        if self.realistic:
+            # In small slices, so nothing jumps over a stage at high speed.
+            while seconds > 0:
+                self._step_real(min(5.0, seconds))
+                seconds -= 5.0
+            if self.online:
+                self._push()
+            return
         with self._lock:
             data = self.data
             for name, attr, rate in (("nozzle", "_nozzle", 6.0), ("bed", "_bed", 2.0)):
@@ -356,16 +487,10 @@ class SimulatedPrinter:
             if state == "PREPARE" and self._nozzle > 215 and self._bed > 55:
                 data.update(gcode_state="RUNNING", stg_cur=0, home_flag=7)
             elif state == "RUNNING":
-                self._elapsed += seconds * SPEED_LEVELS[data["spd_lvl"]][1] / 100
-                fraction = min(1.0, self._elapsed / self.print_seconds)
-                data.update(
-                    mc_percent=int(fraction * 100), layer_num=max(1, int(fraction * data["total_layer_num"])),
-                    mc_remaining_time=int((self.print_seconds - self._elapsed) / 60),
-                    cooling_fan_speed="15",
-                )
-                if fraction >= 1.0:
-                    self._end("FINISH")
-                    data["mc_percent"] = 100
+                self._advance_print(seconds)
+                if self.random_faults and data["gcode_state"] == "RUNNING" \
+                        and self.random.random() < seconds / FAULT_EVERY_S:
+                    data.update(gcode_state="PAUSE", stg_cur=6, print_error=0x07008011)
         if self.online:
             self._push()
 
@@ -379,5 +504,6 @@ class SimulatedPrinter:
 
     def _loop(self) -> None:
         while not self._stop.wait(self.tick_seconds):
-            self.step(self.tick_seconds * self.speed if self.data["gcode_state"] == "RUNNING"
+            # Like a real A1, the chosen speed applies to heating and cooling too.
+            self.step(self.tick_seconds * self.speed if self.realistic or self.data["gcode_state"] == "RUNNING"
                       else self.tick_seconds * 3)
