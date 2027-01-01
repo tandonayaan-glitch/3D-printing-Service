@@ -1,7 +1,9 @@
 import { ArrowDownToLine, ArrowUpToLine, Eraser, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { hitPlan } from '../lib/clear';
 import { useStore } from '../lib/store';
 import { useData } from '../lib/useData';
+import { HitDiagram } from './HitDiagram';
 import { Callout, useCan } from './ui';
 
 interface Status { allowed: boolean; dry_run_done: boolean; simulated: boolean; last_print?: { name: string; height: number; area: { x_from: number; x_to: number; y_to: number } | null } | null }
@@ -39,8 +41,9 @@ function Panel({ close }: { close: () => void }) {
   const height = typed ?? (last ? String(last.height) : '');
   const mm = Number(height);
   const style: Style = chosen ?? (mm > 30 ? 'tall' : 'short');
-  const fits = style === 'short' ? mm >= 1 && mm <= 30 : mm > 30 && mm <= 200;
+  const sized = style === 'short' ? mm >= 1 && mm <= 30 : mm > 30 && mm <= 200;
   const hitAt = style === 'tall' && hit.trim() !== '' ? Number(hit) : null;
+  const fits = sized && (style === 'short' || hitPlan(mm, hitAt).ok);
   const simulated = status.data?.simulated;
   const homed = !!t?.homed && t.homed.x && t.homed.y && t.homed.z;
   const bed = t?.bed_temp;
@@ -86,20 +89,23 @@ function Panel({ close }: { close: () => void }) {
           ))}
         </div>
         <label className="flex items-center gap-2">Height of your model
-          <input className="field w-24 text-right" inputMode="decimal" aria-label="Model height in millimetres" value={height} onChange={(e) => setHeight(e.target.value)} /> mm
+          <input className="field w-24 text-right" inputMode="decimal" aria-label="Model height in millimetres" value={height} onChange={(e) => { setHeight(e.target.value); setHit(''); }} /> mm
         </label>
         {last && typed === null && <p className="text-xs text-muted">Taken from your last print, {last.name}. Type over it for your own height.</p>}
         {typed !== null && last && <button className="btn-ghost !h-6 !px-2 !text-xs" onClick={() => setHeight(null)}>Use last print ({last.height} mm)</button>}
-        {style === 'tall' && fits && (
-          <label className="flex flex-wrap items-center gap-2">Rail hits at
-            <input className="field w-24 text-right" inputMode="decimal" aria-label="Height the rail hits at" placeholder={`${Math.round(mm * 9) / 10}`} value={hit} onChange={(e) => setHit(e.target.value)} /> mm up
-            <span className="basis-full text-xs text-muted">Empty picks 90% of the height, for the most leverage. Toolhead parks at X 0; only parts reaching more than 60 mm back from the front edge can be hit.</span>
-          </label>
+        {style === 'tall' && sized && (
+          <>
+            <HitDiagram height={mm} custom={hitAt} />
+            <label className="flex flex-wrap items-center gap-2">Use a different hit height
+              <input className="field w-24 text-right" inputMode="decimal" aria-label="Height the rail hits at" placeholder={`${hitPlan(mm).hit}`} value={hit} onChange={(e) => setHit(e.target.value)} /> mm
+              <span className="basis-full text-xs text-muted">Leave empty to use the calculated one. Only parts reaching more than 60 mm back from the front edge can be hit.</span>
+            </label>
+          </>
         )}
-        {style === 'short' && fits && <p className="text-xs text-muted">{area
+        {style === 'short' && sized && <p className="text-xs text-muted">{area
           ? `The toolhead goes to the part, around X ${Math.round((area.x_from + area.x_to) / 2)}, and pushes from the back to the front.`
           : 'Position unknown, so the toolhead sweeps the whole width from back to front.'}</p>}
-        {height !== '' && !fits && <p className="text-warning">{style === 'short' ? 'Short clear takes 1 to 30 mm.' : 'Tall clear takes 31 to 200 mm.'}</p>}
+        {height !== '' && !sized && <p className="text-warning">{style === 'short' ? 'Short clear takes 1 to 30 mm.' : 'Tall clear takes 31 to 200 mm.'}</p>}
         {blocker && <p className="text-warning">{blocker}</p>}
         {!blocker && cooling && !waiting && <p className="text-warning">Bed is {Math.round(bed)} °C. It is cooled to 30 °C before anything is pushed; the dry run works now.</p>}
         {waiting && (
