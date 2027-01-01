@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Box, Cable, History, LayoutDashboard, Library, ListOrdered, Move3d, Palette, Settings, ShieldCheck,
-  SlidersHorizontal, Terminal, Upload, Wrench, CircleDot, Layers3, Video, type LucideIcon,
+  SlidersHorizontal, Terminal, Upload, Wrench, CircleDot, Layers3, Video, BookOpen, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem { path: string; label: string; icon: LucideIcon; words?: string }
@@ -31,6 +31,7 @@ export const NAV: [string, NavItem[]][] = [
   ]],
   ['System', [
     { path: '/connectivity', label: 'Connectivity', icon: Cable, words: 'gateway pair esp32 termux raspberry' },
+    { path: '/setup', label: 'Setup guide', icon: BookOpen, words: 'raspberry pi termux android install help' },
     { path: '/console', label: 'Console', icon: Terminal, words: 'gcode mqtt' },
     { path: '/settings', label: 'Settings', icon: Settings, words: 'account password theme printer' },
   ]],

@@ -27,6 +27,7 @@ import Queue from './pages/Queue';
 import { Analytics, History } from './pages/Records';
 import Recovery from './pages/Recovery';
 import Settings from './pages/Settings';
+import Setup from './pages/Setup';
 import Upload from './pages/Upload';
 import { CommandMenu } from './shell/CommandMenu';
 import { ITEMS, NAV } from './shell/nav';
@@ -40,7 +41,7 @@ initTheme();
 const ROUTES: [string, React.ComponentType][] = [
   ['/', Dashboard], ['/live', Live], ['/ams', Ams], ['/control', Control], ['/movement', Movement], ['/colour', ColorStudio], ['/upload', Upload], ['/queue', Queue],
   ['/library', LibraryPage], ['/nozzles', Nozzles], ['/filament', Filament], ['/monitoring', Monitoring], ['/recovery', Recovery],
-  ['/history', History], ['/analytics', Analytics], ['/maintenance', Maintenance], ['/console', Console], ['/connectivity', Connectivity], ['/settings', Settings],
+  ['/history', History], ['/analytics', Analytics], ['/maintenance', Maintenance], ['/console', Console], ['/connectivity', Connectivity], ['/settings', Settings], ['/setup', Setup],
 ];
 
 interface AuthState {
