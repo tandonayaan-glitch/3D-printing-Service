@@ -20,7 +20,7 @@ const history: { id: number; ts: number; action: string; status: string }[] = []
 
 const plate = (name: string, seconds: number, grams: number) => ({
   index: 1, print_seconds: seconds, weight_g: grams, layers: 200, layer_height: 0.2, nozzle_diameter: 0.4, bed_type: 'Textured PEI Plate',
-  printer_model: 'Bambu Lab A1', thumbnail: null, warnings: [], errors: [], objects: [{ id: 1, name }],
+  printer_model: 'Bambu Lab A1', thumbnail: null, warnings: [], errors: [], objects: [1, 2, 3].map((n) => ({ id: n, name: `${name} ${n}` })),
   filaments: [{ id: 1, material: 'PLA', color: '#E63946', used_g: grams * 0.7 }, { id: 2, material: 'PLA', color: '#1D4ED8', used_g: grams * 0.3 }], max_z: 30,
 });
 const toolpath = () => {
@@ -46,7 +46,7 @@ const item = (id: number, f: (typeof files)[number], copies: number | null, comp
 });
 const queue = [item(1, files[0], 4, 1, 'active'), item(2, files[1], 10, 0, 'pending'), item(3, files[2], null, 2, 'pending')].map((job) => ({ ...job, simulated: 1 }));
 const prints = Array.from({ length: 8 }, (_, i) => ({
-  id: 20 - i, name: files[i % 3].name, state: i === 5 ? 'failed' : 'success', source: 'studio', simulated: 0,
+  id: 20 - i, file_id: files[i % 3].id, name: files[i % 3].name, state: i === 5 ? 'failed' : 'success', source: 'studio', simulated: 0,
   started_at: now() - (i + 1) * 40000, duration_s: files[i % 3].meta.plates[0].print_seconds, filament_g: files[i % 3].meta.plates[0].weight_g, error: null, plate: 1,
 }));
 const temps = () => Array.from({ length: 120 }, (_, i) => {
@@ -59,6 +59,8 @@ const at = { x: 128, y: 128, z: 100 };
 function get(path: string): unknown {
   const route = path.split('?')[0];
   if (route.endsWith('/toolpath')) return toolpath();
+  const one = files.find((f) => route === `/files/${f.id}`);
+  if (one) return { ...one, history: [] };
   const table: Record<string, () => unknown> = {
     '/sim': () => ({ active: true, online: true, powered: true, gateway_down: false, speed: 60, state: t.gcode_state, can_resume_on_screen: false }),
     '/filament/materials': () => ['PLA', 'PLA-CF', 'PETG', 'TPU', 'ABS', 'ASA', 'PC', 'PA', 'PVA'].map((name) => ({ name, nozzle_min: 190, nozzle_max: 260 })),
@@ -102,6 +104,7 @@ function post(path: string, body: Record<string, unknown>): boolean {
   else if (path === '/control/cooldown') { t.nozzle_target = t.bed_target = t.part_fan = 0; }
   else if (path === '/filament/change') t.active_tray = body.load ? Number(body.tray_id) : 255;
   else if (['/printer/sync', '/motion/park', '/filament/ams-action', '/filament/read-tag', '/filament/ams-settings', '/control/option'].includes(path)) return true;
+  else if (path === '/control/skip-objects') t.skipped_objects = [...t.skipped_objects, ...(body.ids as number[])];
   else if (path === '/control/light') t.light_on = Boolean(body.on);
   else if (path === '/control/speed-level') {
     t.speed_level = Number(body.level);
