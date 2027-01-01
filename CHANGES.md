@@ -49,6 +49,12 @@ asks for confirmation; failures and interrupted prints still stop for a person.
 The first copy starts unchecked too (owner's choice), unless an earlier print is
 known to have left a part. Not tried on a real A1 from here.
 
+## Pi or phone as the server
+
+`server/linux/install.sh` and `server/termux/install.sh` run the whole app, queue
+included ([server/README.md](server/README.md)). Syntax-checked only; never run on
+a device. The gateway still never queues.
+
 ## Where things are
 
 | What | Where |
